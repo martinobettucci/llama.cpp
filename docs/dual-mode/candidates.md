@@ -43,13 +43,19 @@ Both ClassOne shards passed their pinned LFS SHA-256 checks. After aligning the 
 
 ## Reference inference on the RTX 4070 Laptop GPU
 
-The original D1A, Chon and Strands runtimes and the published Jevling readout received the same 108 typed requests. Counts are correct choices against the dataset labels. Each runtime used BF16 with per-layer embeddings on the host.
+The published ClassOne Stage 2 reader at `d615e28fadd7ecac6b97512404645e61d5b9cb88` loaded its three auxiliary heads strictly, promoted them to FP32 and evaluated the verified text checkpoint. It held 4,583,676,440 parameter bytes on the RTX. Each of the 108 requests invoked the first decoder layer once on CUDA. JevBench Brier score was 0.441 with median latency 38.3 ms. The adapter-based D1A IT scored 0.109 and 54.9 ms on the same 72 JevBench inputs in its PyTorch reference. The public score rubrics are one-based in ClassOne and zero-based in the case file. The evaluator preserves the original JSON and aligns those indices only when calculating metrics.
+
+The ClassOne codebook has 180 entries. On exact-code lookup requests, the runtime selected the correct key with 32 and 63 options in one pass. With 64 and 180 options it selected the correct key after a second pass on the shortlist. The published reader rejected 255 options before the first decoder call. The 108-case results are in `benchmarks/cuda-classone.jsonl` and `benchmarks/cuda-classone-metrics.json`. The boundary traces are in `benchmarks/cuda-classone-codebook/results.jsonl`.
+
+The original D1A, Chon, ClassOne and Strands runtimes and the published Jevling readout received the same 108 typed requests. Counts are correct choices against the dataset labels. Each runtime used a BF16 decoder with per-layer embeddings on the host.
 
 | Runtime | JevBench original (72) | Kev sample (24) | Strands generated sample (12) | Total (108) |
 |---|---:|---:|---:|---:|
 | D1A IT | 68 | 20 | 8 | 96 |
 | D1A pretrained, original training backbone | 57 | 17 | 2 | 76 |
 | Chon | 68 | 16 | 10 | 94 |
+| ClassOne v1.1, published Stage 2 | 47 | 10 | 5 | 62 |
+| Jeff Gemma4 v1.0, public release reader | 67 | 15 | 6 | 88 |
 | Jevling BF16 | 68 | 15 | 7 | 90 |
 | Strands v1 | 68 | 16 | 11 | 95 |
 | Strands v2 | 70 | 15 | 11 | 96 |
@@ -57,6 +63,22 @@ The original D1A, Chon and Strands runtimes and the published Jevling readout re
 The two Strands runtimes reported one output token per request. Their calibrated probability API rounds each probability to four decimals. The metric calculation normalizes these distributions after checking the maximum possible rounding error. The saved JSONL preserves each original response. Strands v1 used the Google IT revision named in its provenance and placed 4,849,416,704 parameter bytes on CUDA. Strands v2 placed 4,896,606,720 bytes on CUDA.
 
 D1A and Strands v2 tied overall and differed by suite. D1A matched the target architecture with a standalone rank-16 adapter, a compact pointer head, and prefill-only decisions. Chon has four times as many LoRA parameters and Strands v1 has three times as many. The Strands v2 storage and approximation costs are measured below.
+
+### Selection on the common workstation
+
+The numerical columns below use the same 72 JevBench questions on the RTX. Brier score and expected calibration error (ECE) use the returned probabilities. Median latency covers a single request through each Python reader with the model already loaded. Source payload means specialization weights in the publisher's representation; for merged checkpoints it includes the complete unmatched tensors against Google IT. The deployed native Q8 D1A adapter and head instead occupy 99,782,448 allocated bytes. All byte counts exclude the common backbone.
+
+| Reader | Source payload, bytes | Brier | ECE | Median ms | Requirements for a shared native engine |
+|---|---:|---:|---:|---:|---|
+| D1A IT | 99,780,608 | .109 | .055 | 54.9 | Conditional rank-16 adapter and four-tensor pointer. Native Q8 passed generation, decision and concurrent tests. |
+| ClassOne | 12,079,116 | .441 | .196 | 38.3 | Exact IT text trunk. Separate heads, letter codebook and shortlist. The tested reader supports up to 180 codes. |
+| Chon | 386,531,328 | .082 | .053 | 60.3 | Separate rank-64 adapter. Reproduce grouped letter scoring and calibration, including the second pass for large choices. |
+| Strands v1 | 299,354,112 | .156 | .160 | 59.1 | Three-seed composition and six head tensors. Match per-primitive calibration. |
+| Strands v2 | 3,726,898,176 | .044 | .035 | 45.0 | Merged weights and different prefix attention. The approximation study below quantifies the residual at each tested rank. |
+| Jevling | 3,671,067,648 | .087 | .034 | 40.8 | Merged projections and updated final norm. Chat needs the original norm and weights. |
+| Jeff | 4,560,212,992 | .112 | .043 | 39.9 | Full-weight training and a separate 255-code readout. The merged projection deltas retain high residuals even at rank 64. |
+
+Section 7 of the brief gives memory 35%, quality 20%, architecture 15%, latency 10%, integration 10%, quantization and backends 5%, and licensing and reproducibility 5%. Exact sharing and preservation of ordinary chat are mandatory before those preferences apply. ClassOne provides the smallest directly shareable specialization but loses 34 correct decisions to D1A across the 108 matched requests. Strands v2 achieves the best JevBench calibration in this comparison but requires changes to both the shared weights and the attention graph. D1A reproduces the published reader on BF16 and Q8 with the original chat logits and a single resident backbone. Only D1A has measured native latency, quantization parity and concurrency here. A weighted numerical total for the other ports would require those measurements. The source licenses used for redistribution are recorded in the release notices and in each pinned Hub manifest.
 
 ## Strands v2 merged weights
 
@@ -83,6 +105,8 @@ The training configuration names the same Google IT revision as D1A. Jeff's full
 
 ### Low-rank approximation on the RTX
 
+Jeff's v1.0 release tag resolves to `23db01ac8d3257809f2dff3da8de9dbbc9ef78c3`. Its Gemma reader loads the published two-shard model and readout, applies the checkpoint temperature and uses the model's chat template. The 108 requests each executed the first decoder block once on the RTX with 4,560,301,568 parameter bytes on CUDA. The recorded outputs and suite metrics are `benchmarks/cuda-jeff.jsonl` and `benchmarks/cuda-jeff-metrics.json`. The training commit named in the checkpoint could not be retrieved from the published repository. Its recorded decoder-source hash differs from the release tag. These are results for the released reader. [Jeff v1.0 serving code](https://github.com/firelex/jeff/blob/23db01ac8d3257809f2dff3da8de9dbbc9ef78c3/src/jeff/decoder.py)
+
 Jeff and Jevling each retain 205 of Google's 245 decoder attention and MLP projections. The CUDA comparison covered each retained matrix in full. Each report also identifies the 40 omitted reference projections. The table gives achieved Frobenius residuals relative to the total difference over the retained matrices.
 
 | Merged checkpoint | Rank 16 | Rank 48 | Rank 64 |
@@ -100,6 +124,8 @@ The pretrained D1A and sungwon1110 Gev training metadata name Google pretrained 
 
 ## Other scoring paths
 
+**D1A pretrained, MLX 8-bit export.** At revision `41e8369c4d018617e3c90993209780b5ce36a41a` the verified text, media and head files contain 4,698,323,910 tensor bytes. Relative to Google pretrained BF16, 1,673 complete tensors match byte for byte, accounting for 952,030,150 bytes (9.29%). A further 278 tensors have different shapes in the packed export. The 560 additional names include quantization data. The four F32 pointer tensors match the original pretrained D1A head exactly, for all 3,147,776 bytes. Using that head with the Google IT model would change its training backbone. The reports are `audit/differentials/d1a-mlx8-pretrained.json` and `d1a-mlx8-head.json`. [Published checkpoint](https://huggingface.co/mlx-community/d1a-e2b-8bit/tree/41e8369c4d018617e3c90993209780b5ce36a41a)
+
 **Chon.** The HF reader uses the existing LM head at the final prompt position and gathers its answer-letter logits. It applies type-specific temperatures of 0.9928 for choice, 0.503 for yes/no and 0.8899 for score, followed by the configured post-calibration. For large choices, the pinned implementation handles at most 16 labels per group. A 32-option question needs two group scores followed by a score between the winners. A 255-option question needs 16 group scores and a final score between their winners. Group scores may share a batched forward call. The final probability is the group probability times the conditional probability within that group. [Pinned inference code](https://github.com/xoai/chon/blob/455e7b95853364a575253f8d960c9b04b51fe050/chon/infer.py)
 
 On the RTX with the unmerged Chon adapter, the first text decoder layer ran twice for both long-choice fixtures. The 32-way request used a batch of two 129-token rows, then one 44-token row. The 255-way request used a batch of sixteen 146-token rows, then one 140-token row. Both used zero output tokens. These are actual forward invocations recorded in `benchmarks/cuda-chon-long-options.jsonl`.
@@ -107,6 +133,8 @@ On the RTX with the unmerged Chon adapter, the first text decoder layer ran twic
 **System One Open.** The public trainer supports attention-only LoRA on Q/K/V/output projections with alpha equal to twice the rank. The inference code extracts hidden rows at answer slots and projects them onto selected rows of the existing LM head. Its server calls that engine for typed requests. The repository reports 78.31% accuracy on its in-task panel and 74.16% on its held-out panel for the E2B run. These are publisher measurements. Repeating them requires the trained checkpoint on the publisher's Modal volume. [Inference implementation](https://github.com/mithalouni/system-one-open/blob/77f1f7cccf8aa752e0ed7edcc8d2094bac707bdc/s1/engine.py) · [Published evaluation](https://github.com/mithalouni/system-one-open/blob/77f1f7cccf8aa752e0ed7edcc8d2094bac707bdc/results/e2b-full.summary.json)
 
 **Gev.** The fingerprint-verified sungwon1110 head contains four F32 tensors (786,944 parameters, 3,147,776 payload bytes). The publisher describes separate causal question rows continuing a cached state and reports its own FP32 cached-versus-training comparison. The onatm variant publishes a pointer and a fitted temperature of 1.6245. Its private serving implementation limits independent reproduction. [sungwon1110 checkpoint](https://huggingface.co/sungwon1110/gemma4-e2b-gev) · [onatm checkpoint](https://huggingface.co/onatm/gev-e2b)
+
+The Gev patch for Kev commit `0c142be` maps the state, question, option start, option end and decision markers to `<unused0>` through `<unused4>` and prepends Gemma's BOS. It routes sliding-window backbones through one causal row per question, so other questions do not shift a branch's window relative to its state. Serving can prefill the common state once and continue each branch from a copy of its cache. The publisher reports a maximum probability difference of 1.1e-5 between cached serving and its FP32 training path on a 2,172-token state. This figure comes from the publisher. The verified adapter targets Q, K, V, output, gate, up and down projections on the pretrained checkpoint. The adapter and pointer therefore cannot establish parity on the IT backbone used here. [Published Gemma patch](https://huggingface.co/sungwon1110/gemma4-e2b-gev/blob/47026a10c24f17f309c4fea65d5a86eea0e7b2e3/kev-gemma4.patch)
 
 **OptiQ Decision.** The pinned configuration specifies affine, 4-bit MLX quantization with groups of 64 and per-module overrides. Its rank-16 adapter uses scale 1.0. The joint head uses hidden width 1,536, internal width 512, two routing layers, four layers and eight heads. Three fitted temperatures are stored alongside the head. A GGML port would need to match the packed weight groups, the head and the calibration against the original reader. The model card describes training on the benchmark's own train split. [OptiQ snapshot and configurations](https://huggingface.co/mlx-community/gemma-4-e2b-it-OptiQ-4bit-decision/tree/e833529ae8ad5a276221fb3011b6372d86f258bf)
 
