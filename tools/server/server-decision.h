@@ -1,6 +1,7 @@
 #pragma once
 
 #include "server-common.h"
+#include "server-d1a.h"
 #include "server-task.h"
 
 #include <algorithm>
@@ -33,11 +34,15 @@ struct server_decision_question {
 struct server_decision_context {
     common_decision_type type = COMMON_DECISION_TYPE_NONE;
 
+    std::unique_ptr<server_d1a_head> d1a;
+    void init_d1a(const llama_model * model, const std::string & path);
+
     // read the "<arch>.decision.*" metadata, type stays NONE if the model has none
     void init(const llama_model * model);
 
     // true if the questions of a request start with the same tokens, and the model can continue from them
     bool can_share_prompt() const {
+        if (d1a) { return true; }
         switch (type) {
             case COMMON_DECISION_TYPE_OPENJEV:
             case COMMON_DECISION_TYPE_GRANITE_SWITCH:
@@ -128,6 +133,7 @@ struct server_decision_context {
     json format_answer(const server_decision_question & question, const std::vector<std::vector<float>> & scores, bool has_media = false) const;
 
 private:
+    llama_tokens d1a_delimiters;
     const llama_vocab * vocab = nullptr;
     std::shared_ptr<const common_chat_template> tmpl; // the "systemone" template
 

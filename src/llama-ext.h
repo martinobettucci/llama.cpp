@@ -13,6 +13,9 @@
 #include <vector>
 
 //
+// Extract per-token embeddings without the vocabulary projection in the next decode.
+LLAMA_API void llama_set_embeddings_only(llama_context * ctx);
+
 // llama architecture queries
 //
 

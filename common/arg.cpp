@@ -2946,6 +2946,18 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
         // we define this arg on both COMMON and EXPORT_LORA, so when showing help message of export-lora, it will be categorized as "example-specific" arg
     ).set_examples({LLAMA_EXAMPLE_COMMON, LLAMA_EXAMPLE_EXPORT_LORA}));
     add_opt(common_arg(
+        {"--decision-adapter"}, "GGUF", "D1A LoRA used only by /v1/systemone",
+        [](common_params & params, const std::string & path) { params.decision_adapter = path; }
+    ).set_examples({LLAMA_EXAMPLE_SERVER}));
+    add_opt(common_arg(
+        {"--decision-config"}, "JSON", "decision bundle fingerprints (default: decision-config.json beside the head)",
+        [](common_params & params, const std::string & path) { params.decision_config = path; }
+    ).set_examples({LLAMA_EXAMPLE_SERVER}));
+    add_opt(common_arg(
+        {"--decision-head"}, "GGUF", "D1A pointer head and calibration",
+        [](common_params & params, const std::string & path) { params.decision_head = path; }
+    ).set_examples({LLAMA_EXAMPLE_SERVER}));
+    add_opt(common_arg(
         {"--lora-scaled"}, "FNAME:SCALE,...",
         "path to LoRA adapter with user defined scaling (format: FNAME:SCALE,...)\n"
         "note: use comma-separated values",

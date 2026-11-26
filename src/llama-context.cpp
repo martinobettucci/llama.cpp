@@ -847,7 +847,7 @@ void llama_context::sched_reserve() {
     int n_inputs_tg        = -1;
     int n_input_tensors_tg = -1;
 
-    const uint32_t n_outputs_pp = std::min(n_tokens, cparams.n_outputs_max);
+    const uint32_t n_outputs_pp = cparams.embeddings_only ? n_tokens : std::min(n_tokens, cparams.n_outputs_max);
 
     // reserve pp (prompt processing) graph first so that buffers are only allocated once
     {
@@ -1077,7 +1077,7 @@ bool llama_context::memory_update(bool optimize) {
         const uint32_t n_seqs = cparams.n_seq_max;
         const uint32_t n_tokens = std::min(cparams.n_ctx, cparams.n_ubatch);
 
-        const uint32_t n_outputs_max = std::min(n_tokens, cparams.n_outputs_max);
+        const uint32_t n_outputs_max = cparams.embeddings_only ? n_tokens : std::min(n_tokens, cparams.n_outputs_max);
 
         auto * gf = graph_reserve(n_tokens, n_seqs, n_outputs_max, mctx.get());
         if (!gf) {
@@ -1402,16 +1402,17 @@ void llama_context::set_abort_callback(bool (*abort_callback)(void * data), void
     }
 }
 
-void llama_context::set_embeddings(bool value) {
+void llama_context::set_embeddings(bool value, bool only) {
     LLAMA_LOG_DEBUG("%s: value = %d\n", __func__, value);
 
     // the toggle changes the graph shape (pooled: logits only; pooling NONE: the reserve graph outputs all tokens,
     // which crashed ggml_gallocr on the first /completion), so re-reserve on every toggle
-    if (cparams.embeddings != value) {
+    if (cparams.embeddings != value || cparams.embeddings_only != only) {
         sched_need_reserve = true;
     }
 
     cparams.embeddings = value;
+    cparams.embeddings_only = only;
 }
 
 void llama_context::set_embeddings_nextn(bool value, bool masked) {
@@ -2625,7 +2626,7 @@ uint32_t llama_context::output_reserve(int32_t n_outputs) {
     const auto n_embd     = hparams.n_embd;
     const auto n_embd_out = hparams.n_embd_out();
 
-    bool has_logits     = !cparams.embeddings || graph_has_logits;
+    bool has_logits     = !cparams.embeddings_only && (!cparams.embeddings || graph_has_logits);
     bool has_embd       = cparams.embeddings;
     bool has_embd_nextn = cparams.embeddings_nextn;
 
@@ -2771,7 +2772,7 @@ uint32_t llama_context::output_reserve(int32_t n_outputs) {
 
     this->n_outputs = 0;
 
-    GGML_ASSERT(n_outputs_max <= cparams.n_outputs_max);
+    GGML_ASSERT(n_outputs_max <= (cparams.embeddings_only ? cparams.n_batch : cparams.n_outputs_max));
 
     return n_outputs_max;
 }
@@ -4664,6 +4665,10 @@ int32_t llama_n_threads_batch(llama_context * ctx) {
 
 void llama_set_abort_callback(llama_context * ctx, bool (*abort_callback)(void * data), void * abort_callback_data) {
     ctx->set_abort_callback(abort_callback, abort_callback_data);
+}
+
+void llama_set_embeddings_only(llama_context * ctx) {
+    ctx->set_embeddings(true, true);
 }
 
 void llama_set_embeddings(llama_context * ctx, bool embeddings) {

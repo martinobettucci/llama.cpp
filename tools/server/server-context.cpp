@@ -5,6 +5,7 @@
 #include "server-chat.h"
 #include "server-common.h"
 #include "server-decision.h"
+#include "../../src/llama-ext.h"
 #include "server-http.h"
 #include "server-task.h"
 #include "server-queue.h"
@@ -1211,6 +1212,29 @@ private:
         const bool is_resume = sleeping;
 
         params_base = params;
+        if (params.decision_adapter.empty() != params.decision_head.empty()) {
+            SRV_ERR("%s", "--decision-adapter and --decision-head must be supplied together\n");
+            return false;
+        }
+        if (!params.decision_adapter.empty()) {
+            const std::filesystem::path dir = std::filesystem::path(params.decision_head).parent_path();
+            try {
+                server_d1a_check_bundle(params.decision_config.empty() ? (dir / "decision-config.json").string() : params.decision_config,
+                        params.model.path, params.decision_adapter, params.decision_head);
+            } catch (const std::exception & e) {
+                SRV_ERR("failed to verify decision bundle: %s\n", e.what());
+                return false;
+            }
+            if (!params.slot_save_path.empty() || params.sampling.backend_sampling) {
+                SRV_ERR("%s", "hybrid mode currently requires in-memory slots and host sampling\n");
+                return false;
+            }
+            params_base.lora_adapters.push_back({params.decision_adapter, 0.0f, "", "", nullptr});
+            params_base.pooling_type = LLAMA_POOLING_TYPE_NONE;
+            // The saved prompt cache has no adapter identity.
+            params_base.cache_ram_mib = 0;
+            params_base.cache_idle_slots = false;
+        }
         const auto output_limits = server_output_limits(params_base);
         params_base.n_outputs_max = output_limits.total;
         params_base.n_outputs_max_per_seq = output_limits.per_seq;
@@ -1324,6 +1348,9 @@ private:
 
         try {
             decision.init(model_tgt);
+            if (!params.decision_head.empty()) {
+                decision.init_d1a(model_tgt, params.decision_head);
+            }
         } catch (const std::exception & e) {
             SRV_ERR("failed to init decision model: %s\n", e.what());
             return false;
@@ -1954,21 +1981,17 @@ private:
 
     bool launch_slot_with_task(server_slot & slot, server_task && task) {
         // process per-request lora adapters
-        if (!task.params.lora.empty()) {
-            auto task_loras = construct_lora_list(task.params.lora);
-            if (!are_lora_equal(task_loras, slot.lora)) {
-                // if lora has changed, check to see if the cache should be cleared
-                if (lora_should_clear_cache(slot.lora, task_loras)) {
-                    SLT_TRC(slot, "clearing cache for lora change. %zu loras -> %zu loras\n", slot.lora.size(), task.params.lora.size());
-                    slot.prompt.clear();
-                } else {
-                    SLT_TRC(slot, "keeping cache for alora. %zu target loras\n", task_loras.size());
-                }
-                slot.lora = task_loras;
+        auto task_loras = task.params.lora.empty() ? params_base.lora_adapters : construct_lora_list(task.params.lora);
+        if (decision.d1a) {
+            if (task.type == SERVER_TASK_TYPE_DECISION) {
+                for (auto & lora : task_loras) { lora.scale = 0.0f; }
             }
-        } else {
-            slot.lora = params_base.lora_adapters;
+            task_loras.back().scale = task.type == SERVER_TASK_TYPE_DECISION ? 1.0f : 0.0f;
         }
+        if (!are_lora_equal(task_loras, slot.lora) && lora_should_clear_cache(slot.lora, task_loras)) {
+            slot.prompt_clear();
+        }
+        slot.lora = std::move(task_loras);
 
         // if using alora, make sure it's only a single one requested and active
         size_t alora_invocation_start = task.tokens.size();
@@ -2562,6 +2585,25 @@ private:
                 return i >= 0 && i < (int32_t) idx.size() ? llama_get_embeddings_ith(slot.ctx_tgt, idx[i]) : nullptr;
             };
 
+            if (this->decision.d1a) {
+                std::vector<const float *> rows;
+                for (int32_t marker : decision.markers) {
+                    auto * row = get_embd(marker);
+                    if (!row) {
+                        send_error(slot, "missing D1A option embedding", ERROR_TYPE_SERVER);
+                        return;
+                    }
+                    rows.push_back(row);
+                }
+                try {
+                    res->scores = this->decision.d1a->score(get_embd(decision.pointer), rows);
+                } catch (const std::exception & e) {
+                    send_error(slot, e.what(), ERROR_TYPE_SERVER);
+                    return;
+                }
+                queue_results.send(std::move(res));
+                return;
+            }
             // joint head (decision model): the scores are the first rows
             for (int32_t i = 0; i < decision.n_scores; i++) {
                 const float * embd = i < (int32_t) idx.size() ? llama_get_embeddings_ith(slot.ctx_tgt, idx[i]) : nullptr;
@@ -3642,7 +3684,11 @@ private:
                 slot_batched->lora[alora_disabled_id].scale = alora_scale;
             }
 
-            llama_set_embeddings(ctx_tgt, slot_batched->need_embd());
+            if (decision.d1a && slot_batched->task->type == SERVER_TASK_TYPE_DECISION) {
+                llama_set_embeddings_only(ctx_tgt);
+            } else {
+                llama_set_embeddings(ctx_tgt, slot_batched->need_embd());
+            }
         }
 
         int32_t off_next = 0;
@@ -5256,13 +5302,17 @@ server_context_meta server_context::get_meta() const {
         }
     }
 
+    auto modalities = server_model_output_modalities(impl->model_tgt, impl->has_cap_chat(), impl->has_cap_tts());
+    if (impl->decision.d1a) {
+        modalities.push_back("decisions");
+    }
     return server_context_meta {
         /* build_info              */ std::string(llama_build_info()),
         /* model_name              */ impl->model_name,
         /* model_aliases           */ impl->model_aliases,
         /* model_tags              */ impl->model_tags,
         /* model_path              */ impl->params_base.model.path,
-        /* model_output_modalities */ server_model_output_modalities(impl->model_tgt, impl->has_cap_chat(), impl->has_cap_tts()),
+        /* model_output_modalities */ std::move(modalities),
         /* has_mtmd                */ impl->mctx != nullptr,
         /* has_inp_image           */ impl->chat_params.allow_image,
         /* has_inp_audio           */ impl->chat_params.allow_audio,
@@ -6544,7 +6594,7 @@ void server_routes::init_routes() {
     this->post_systemone = [this](const server_http_req & req) {
         auto res = create_response();
         const auto & decision = ctx_server.decision;
-        if (decision.type == COMMON_DECISION_TYPE_NONE) {
+        if (!decision.d1a && decision.type == COMMON_DECISION_TYPE_NONE) {
             res->error(format_error_response("This model is not a decision model", ERROR_TYPE_NOT_SUPPORTED));
             return res;
         }
