@@ -1,5 +1,7 @@
 # llama.cpp
 
+This fork serves Gemma 4 E2B-it chat and D1A decisions from one model allocation. [Build, run and test the dual-mode server](docs/dual-mode/README.md).
+
 ![llama.cpp](https://raw.githubusercontent.com/ggml-org/llama-brand/refs/heads/master/logo/svg/cover/llama-cpp/cover-llama-cpp-dark.svg)
 
 <div align="center">
