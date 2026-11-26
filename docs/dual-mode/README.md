@@ -182,6 +182,6 @@ Run `check-http.py SERVER MODEL BUNDLE NEW_DIRECTORY --d1a-sdk --stream-concurre
 
 ## Weights and measured concurrency
 
-The [model distribution on Hugging Face](https://huggingface.co/mbCrypto/gemma-4-E2B-it-D1A-GGUF) pairs the Gemma backbone with the D1A adapter and pointer head. The Q8 resident launcher accepts the bundle directory. To select another backbone, set `DUAL_MODE_MODEL` and `DUAL_MODE_CONFIG` to the GGUF and its matching fingerprint configuration.
+The [model distribution on Hugging Face](https://huggingface.co/P2Enjoy/gemma-4-E2B-it-D1A-GGUF) pairs the Gemma backbone with the D1A adapter and pointer head. The Q8 resident launcher accepts the bundle directory. To select another backbone, set `DUAL_MODE_MODEL` and `DUAL_MODE_CONFIG` to the GGUF and its matching fingerprint configuration.
 
 The [Q8 benchmark](resident-q8.md) and [edited Q4 benchmark](resident-q4.md) cover 2 through 64 simultaneous clients with both embedding placements. [Q4 editing and quality results](q4-weight-edit.md) describe the fixed-size weight edit and its comparison to the original Q4.
