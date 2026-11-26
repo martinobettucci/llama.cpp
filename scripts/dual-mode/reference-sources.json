@@ -1,0 +1,66 @@
+{
+  "sources": {
+    "d1a": {
+      "repo": "jonpol01/d1a",
+      "commit": "c1d58fcad87b5d5eda8588966e1d18ab668eb1d7"
+    },
+    "jevbench": {
+      "repo": "fstandhartinger/jevbench",
+      "commit": "609a664e81f46e03731600bd7bd9f1b7a61257c5"
+    },
+    "strands-decider": {
+      "repo": "strands-labs/strands-decider",
+      "commit": "6d85079caf1f1906ebb0f1370b56ef28ba7aa93e"
+    },
+    "kev": {
+      "repo": "jaredpalmer/kev",
+      "commit": "556167b5b151152cb4101629e25d883e9ead5094"
+    }
+  },
+  "hf_reference": {
+    "repo": "google/gemma-4-E2B-it",
+    "revision": "3e22461f65e89153144f8adb70e3b8c2cc9845a7",
+    "files": {
+      "README.md": {
+        "size": 27955,
+        "digest": "61e18105d7cb61ce375aa16ed66442b85116bb8a",
+        "algorithm": "git_blob_sha1"
+      },
+      "chat_template.jinja": {
+        "size": 18569,
+        "digest": "fbe3b59b625cd1b8850ea592d4203df6ec04684b",
+        "algorithm": "git_blob_sha1"
+      },
+      "config.json": {
+        "size": 4954,
+        "digest": "923b5e9405e7d319572b0c1b1a89291512262aa3",
+        "algorithm": "git_blob_sha1"
+      },
+      "generation_config.json": {
+        "size": 208,
+        "digest": "e605bb4523b1462ea9d9a3810b9e3ecf7ab7b1f6",
+        "algorithm": "git_blob_sha1"
+      },
+      "model.safetensors": {
+        "size": 10246621918,
+        "digest": "2db5482b20d746879bb3ef79b5203e9075a2e2b98f54ec7c2f281c1477ddc550",
+        "algorithm": "sha256"
+      },
+      "processor_config.json": {
+        "size": 1689,
+        "digest": "5465974d23e1eca2c46c2809b26c997946ce0d90",
+        "algorithm": "git_blob_sha1"
+      },
+      "tokenizer.json": {
+        "size": 32169626,
+        "digest": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f",
+        "algorithm": "sha256"
+      },
+      "tokenizer_config.json": {
+        "size": 3082,
+        "digest": "6068e357379d36f823c377e30efb101fa2c67fe4",
+        "algorithm": "git_blob_sha1"
+      }
+    }
+  }
+}
