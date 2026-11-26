@@ -28,9 +28,10 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("workspace", type=Path)
 parser.add_argument("--repo", help="limit verification to one Hub repository ID")
 parser.add_argument("--fetch-weights", action="store_true", help="resume safetensors files from one pinned audit manifest")
+parser.add_argument("--fetch-file", action="append", default=[], help="also fetch a named file from the pinned manifest")
 args = parser.parse_args()
-if args.fetch_weights and not args.repo:
-    parser.error("--fetch-weights requires --repo")
+if (args.fetch_weights or args.fetch_file) and not args.repo:
+    parser.error("fetching files requires --repo")
 root = args.workspace.resolve()
 paths = {"unsloth--gemma-4-E2B-it-GGUF": "gemma", "google--gemma-4-E2B-it-training": "gemma", "google--gemma-4-E2B": "pretrained",
          "JohnP1--d1a-e2b-it": "d1a", "ninhnv--chon-1.0-e2b": "chon"}
@@ -41,10 +42,14 @@ for manifest in sorted((root / "audit/hub").glob("*.json")):
     if args.repo and args.repo != model["id"]:
         continue
     matched = True
+    missing = set(args.fetch_file) - {obj["rfilename"] for obj in model["siblings"]}
+    if missing:
+        parser.error(f"missing from pinned manifest: {sorted(missing)}")
     for obj in model["siblings"]:
         path = dest / obj["rfilename"]
         partial = path.with_name(path.name+".part")
-        if args.fetch_weights and path.suffix == ".safetensors":
+        fetch = (args.fetch_weights and path.suffix == ".safetensors") or obj["rfilename"] in args.fetch_file
+        if fetch:
             if path.is_file():
                 verify(path, obj)
                 continue
@@ -60,7 +65,7 @@ for manifest in sorted((root / "audit/hub").glob("*.json")):
         if size != obj["size"]:
             if size > obj["size"]:
                 raise ValueError(f"oversized download {partial}")
-            if args.fetch_weights and path.suffix == ".safetensors":
+            if fetch:
                 raise ValueError(f"incomplete download {partial}: {size} of {obj['size']} bytes")
             print(f"{path.relative_to(root)} {size/obj['size']:.1%}")
             continue
