@@ -84,7 +84,7 @@ python "$fork/scripts/dual-mode/compare-trace.py" native-trace models/d1a --refe
 
 The trace contains the residual at each of the 35 decoder layers, final normalized hidden states at all readout positions, raw pointer scores and the calibrated answer. The comparator also replays the source F32 head on the exact native final states. The default first-divergence threshold is 1% relative L2. Use `--relative-threshold` to change it. Pass `--two-contexts` before the fixture path to attach an independent chat context to the same model and measure its additional KV and compute buffers.
 
-The native scheduler test accepts `--bench-chat 12` or `--stress 8` before model options. For the chat-contract and timing trials add `--jinja --reasoning off`. These trials exercise legacy completions, structured JSON, tool calls and streaming. Stress trials cancel a live stream and compare simultaneous chat and binary decisions with their isolated controls. The `/props` response includes the actual decision adapter backend buffer bytes and the pointer head's GGML arena size. Linux process PSS measurements are available through `profile.py`.
+The native scheduler test accepts `--bench-chat 12` or `--stress 8` before model options. For the chat-contract and timing trials add `--jinja --reasoning off`. These trials exercise legacy completions, structured JSON, tool calls and streaming. Stress trials cancel a live stream and compare simultaneous chat and binary decisions with their isolated controls. The `/props` response includes the actual decision adapter backend buffer bytes and the pointer head's GGML arena size. Linux process PSS measurements are available through `profile-memory.py`.
 
 ## Quantization and packaging
 
