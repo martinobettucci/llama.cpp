@@ -4549,8 +4549,10 @@ private:
                             break;
                         }
 
-                        // the outputs of a decision are read from one batch, do not split them
-                        if (!decision.d1a && slot.prompt.n_tokens() == n_decision_first && batch.size() + slot.task->n_tokens() - n_decision_first > n_batch) {
+                        // Keep existing batch boundaries when the complete readout fits.
+                        // Longer D1A questions retain marked rows across decode batches.
+                        const int32_t suffix = slot.task->n_tokens() - n_decision_first;
+                        if (slot.prompt.n_tokens() == n_decision_first && suffix <= n_batch && batch.size() + suffix > n_batch) {
                             break;
                         }
 
