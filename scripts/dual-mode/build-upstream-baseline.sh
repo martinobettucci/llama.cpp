@@ -14,7 +14,14 @@ src="$out/source"
 if [[ ! -d $src ]]; then
     mkdir -p "$out"
     stage=$(mktemp -d "$out/source.XXXXXX")
-    git -C "$fork" archive "$revision" | tar -x -C "$stage"
+    repository=$fork
+    if ! git -C "$repository" cat-file -e "$revision^{commit}" 2>/dev/null; then
+        # A distributed fork source archive has no Git history.
+        repository="$out/upstream.git"
+        git init --bare -q "$repository"
+        git -C "$repository" fetch --depth=1 https://github.com/ggml-org/llama.cpp "$revision"
+    fi
+    git -C "$repository" archive "$revision" | tar -x -C "$stage"
     cp "$fork/tests/"{test-dual-mode.cpp,dual-mode-chat.h,dual-mode-concurrency.h} "$stage/tests/"
     cat >> "$stage/tools/server/CMakeLists.txt" <<'CMAKE'
 
