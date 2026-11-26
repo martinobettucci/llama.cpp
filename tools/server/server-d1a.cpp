@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "server-d1a.h"
 
 #include "json.h"
@@ -142,5 +143,8 @@ std::vector<float> server_d1a_head::score(const float * query, const std::vector
         throw std::runtime_error("pointer head evaluation failed");
     }
     const float * data = ggml_get_data_f32(scores);
+    if (!std::all_of(data, data + options.size(), [](float score) { return std::isfinite(score); })) {
+        throw std::runtime_error("nonfinite D1A pointer score");
+    }
     return {data, data + options.size()};
 }

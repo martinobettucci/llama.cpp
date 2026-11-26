@@ -266,7 +266,7 @@ static bool decision_is_payload(const json & val) {
 
 std::vector<server_decision_question> server_decision_context::parse_questions(const json & body, bool support_audio_input) const {
     // lfm2-d1, lfm2-d1-omni, lfm3-d1 and vllm-d3 accept a null state, for example to ask about images only
-    const bool null_state = type == COMMON_DECISION_TYPE_LFM2_D1 || type == COMMON_DECISION_TYPE_LFM2_D1_OMNI || type == COMMON_DECISION_TYPE_VLLM_D3 || type == COMMON_DECISION_TYPE_LFM3_D1 || type == COMMON_DECISION_TYPE_LFM3_D1_OMNI;
+    const bool null_state = d1a || type == COMMON_DECISION_TYPE_LFM2_D1 || type == COMMON_DECISION_TYPE_LFM2_D1_OMNI || type == COMMON_DECISION_TYPE_VLLM_D3 || type == COMMON_DECISION_TYPE_LFM3_D1 || type == COMMON_DECISION_TYPE_LFM3_D1_OMNI;
     if (!body.contains("state") || (body.at("state").is_null() && !null_state)) {
         throw std::invalid_argument("\"state\" must be provided");
     }
@@ -288,13 +288,23 @@ std::vector<server_decision_question> server_decision_context::parse_questions(c
         if (!q.is_object()) {
             throw err("must be an object");
         }
+        if (d1a) {
+            for (const auto & [key, value] : q.items()) {
+                if (key == "ask_if" && (value.is_null() || (value.is_object() && value.empty()))) {
+                    continue;
+                }
+                if (key != "type" && key != "instructions" && key != "criteria") {
+                    throw err("unsupported question field: " + key);
+                }
+            }
+        }
         // the vllm-d3 prompt has a default question
         // h2o-lightning: the instructions can be left out, the template has a default, and the type defaults to choice
         const bool is_h2o = type == COMMON_DECISION_TYPE_H2O_LIGHTNING;
         const json instructions = q.contains("instructions") ? q.at("instructions") : (is_h2o ? json(std::string()) : json());
         // minicpm-ocr-jev answers one fixed question, the prompt is entirely in the template
         const bool is_ocr_jev = type == COMMON_DECISION_TYPE_MINICPM_OCR_JEV;
-        if (instructions.is_null() && type != COMMON_DECISION_TYPE_VLLM_D3 && !is_h2o && !is_ocr_jev) {
+        if (instructions.is_null() && !d1a && type != COMMON_DECISION_TYPE_VLLM_D3 && !is_h2o && !is_ocr_jev) {
             throw err("\"instructions\" must be provided");
         }
         if (strict_payload && (!decision_is_payload(instructions) || instructions == "")) {
@@ -350,6 +360,13 @@ std::vector<server_decision_question> server_decision_context::parse_questions(c
             question.type = SERVER_DECISION_QUESTION_NOUL;
             if (!criteria.is_null() && !criteria.is_object()) {
                 throw err("\"criteria\" must be an object");
+            }
+            if (d1a && criteria.is_object()) {
+                for (const auto & entry : criteria.items()) {
+                    if (entry.key() != "true" && entry.key() != "false") {
+                        throw err("noul criteria keys must be true or false");
+                    }
+                }
             }
             if (strict_payload && criteria.is_object()) {
                 for (const auto & [key, description] : criteria.items()) {
@@ -1221,8 +1238,16 @@ void server_decision_context::fill_task(
         server_task & task) const {
     if (d1a) {
         llama_tokens ids = {llama_vocab_bos(vocab), d1a_delimiters[0]};
-        auto append = [&](const std::string & text) {
-            auto pieces = common_tokenize(vocab, text, false, false);
+        auto append = [&](std::string text) {
+            // Gemma tokenizer special spellings from the pinned D1A training tokenizer.
+            // The reference quotes these first, then quotes every <|name|> spelling.
+            for (const char * special : {"<bos>", "<eos>", "<unk>", "<pad>", "<mask>", "<|audio>",
+                    "<|image>", "<audio|>", "<channel|>", "<image|>", "<turn|>", "<|\"|>",
+                    "<tool_call|>", "<tool|>", "<tool_response|>", "<|channel>", "<|turn>",
+                    "<|tool_call>", "<|tool>", "<|tool_response>"}) {
+                string_replace_all(text, special, std::string("<¦") + (special + 1));
+            }
+            auto pieces = common_tokenize(vocab, server_decision_escape_special_tokens(text), false, false);
             for (const auto id : pieces) {
                 if (std::find(d1a_delimiters.begin(), d1a_delimiters.end(), id) != d1a_delimiters.end()) {
                     throw std::invalid_argument("input encodes a reserved decision delimiter");
@@ -1230,18 +1255,18 @@ void server_decision_context::fill_task(
             }
             ids.insert(ids.end(), pieces.begin(), pieces.end());
         };
-        append(decision_kev_text(state));
+        append(decision_kev_render(state));
         ids.push_back(d1a_delimiters[1]);
-        append(decision_kev_text(question.instructions));
+        append(decision_kev_render(question.instructions));
         for (const auto & option : question.options) {
             std::string label = option.key;
             if (question.type == SERVER_DECISION_QUESTION_NOUL) {
                 label = label == "true" ? "yes" : "no";
             }
-            const std::string desc = decision_kev_text(option.description);
+            const std::string desc = decision_kev_render(option.description);
             ids.push_back(d1a_delimiters[2]);
             append(question.type == SERVER_DECISION_QUESTION_SCORE ? desc :
-                   desc.empty() ? label : label + ": " + desc);
+                   (option.description.is_null() || option.description == "") ? label : label + ": " + desc);
             task.decision.markers.push_back(ids.size());
             ids.push_back(d1a_delimiters[3]);
         }

@@ -16,6 +16,9 @@
 // Extract per-token embeddings without the vocabulary projection in the next decode.
 LLAMA_API void llama_set_embeddings_only(llama_context * ctx);
 
+// Bytes allocated by all backend buffers that hold this adapter's immutable weights.
+LLAMA_API size_t llama_adapter_lora_buffer_bytes(const llama_adapter_lora * adapter);
+
 // llama architecture queries
 //
 

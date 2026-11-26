@@ -1234,6 +1234,10 @@ private:
             SRV_ERR("%s", "--decision-adapter and --decision-head must be supplied together\n");
             return false;
         }
+        if (!params.decision_config.empty() && params.decision_adapter.empty()) {
+            SRV_ERR("%s", "--decision-config requires --decision-adapter and --decision-head\n");
+            return false;
+        }
         if (!params.decision_adapter.empty()) {
             const std::filesystem::path dir = std::filesystem::path(params.decision_head).parent_path();
             try {
@@ -1247,7 +1251,10 @@ private:
                 SRV_ERR("%s", "hybrid mode currently requires in-memory slots and host sampling\n");
                 return false;
             }
-            params_base.lora_adapters.push_back({params.decision_adapter, 0.0f, "", "", nullptr});
+            // On wake params_base already contains the reserved adapter from the initial load.
+            if (!is_resume) {
+                params_base.lora_adapters.push_back({params.decision_adapter, 0.0f, "", "", nullptr});
+            }
             params_base.pooling_type = LLAMA_POOLING_TYPE_NONE;
             // The saved prompt cache has no adapter identity.
             params_base.cache_ram_mib = 0;
@@ -5262,8 +5269,15 @@ server_context_meta server_context::get_meta() const {
     }
 
     auto modalities = server_model_output_modalities(impl->model_tgt, impl->has_cap_chat(), impl->has_cap_tts());
+    json decision_weights;
     if (impl->decision.d1a) {
         modalities.push_back("decisions");
+        decision_weights = {
+            {"architecture", "d1a-pointer-v1"},
+            {"adapter_buffer_bytes", llama_adapter_lora_buffer_bytes(impl->params_base.lora_adapters.back().ptr)},
+            {"head_arena_bytes", ggml_get_mem_size(impl->decision.d1a->weights.get())},
+            {"temperature", impl->decision.d1a->temperature},
+        };
     }
     return server_context_meta {
         /* build_info              */ std::string(llama_build_info()),
@@ -5305,6 +5319,7 @@ server_context_meta server_context::get_meta() const {
         /* model_n_params          */ llama_model_n_params(impl->model_tgt),
         /* model_size              */ llama_model_size(impl->model_tgt),
         /* model_ftype             */ ftype_name,
+        /* decision_weights        */ std::move(decision_weights),
     };
 }
 
@@ -5747,6 +5762,9 @@ static json get_res_props(const server_context_meta & meta, const common_params 
         { "ui_agent",                    params.ui_agent },
     };
 
+    if (!meta.decision_weights.is_null()) {
+        props["decision_weights"] = meta.decision_weights;
+    }
     if (!params.server_connect_code.empty()) {
         props["connect_code"] = params.server_connect_code;
     }
