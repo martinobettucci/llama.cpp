@@ -88,7 +88,7 @@ The native scheduler test accepts `--bench-chat 12` or `--stress 8` before model
 
 ## Quantization and packaging
 
-The F32 adapter and head can stay fixed while the backbone varies. Use `prepare.py --quant` for the BF16, Q8_0, Q6_K, Q5_K_M and Q4_K_M distributions. To isolate the per-layer embedding table, `replace-ple.py models/gemma models/ple-bf16` copies the verified Q4_K_M source and substitutes that single tensor from the verified BF16 source. It verifies every output tensor and writes the derived hash and its two parent hashes to a local configuration. Pass that configuration explicitly when benchmarking the mixed model.
+The F32 adapter and head can stay fixed while the backbone varies. Use `prepare.py --quant` for the BF16, Q8_0, Q6_K, Q5_K_M and Q4_K_M distributions. To reproduce the tested mixed model, run `replace-ple.py models/gemma models/ple-google-bf16 --safetensors models/gemma/model.safetensors`. This copies the verified Q4_K_M source and substitutes its per-layer table with the original BF16 tensor from the Google training checkpoint. It verifies every output tensor and writes the derived hash and its two parent hashes to a local configuration. Pass that configuration explicitly when benchmarking the mixed model.
 
 `package.py WORKSPACE NEW_DIRECTORY` creates a local release directory with the three verified GGUF files, decision configuration, source archive, attribution and SHA-256 sums. The source archive uses a clean committed fork and includes build instructions. The source lock and detailed evidence are listed in the workspace README.
 

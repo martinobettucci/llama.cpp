@@ -6,6 +6,8 @@ from pathlib import Path
 import sys
 import tempfile
 
+import numpy as np
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "gguf-py"))
 import gguf
 
@@ -22,22 +24,48 @@ def tensor_digest(tensor):
     return hashlib.sha256(memoryview(tensor.data).cast("B")).hexdigest()
 
 
-def build(models, directory):
+def original_bf16_table(path, template):
+    """Map the original Google table without materializing its 4.7 GB payload."""
+    with path.open("rb") as stream:
+        length = int.from_bytes(stream.read(8), "little")
+        if not 0 < length < 100_000_000:
+            raise ValueError("invalid safetensors header")
+        header = json.loads(stream.read(length))
+    tensor = header["model.language_model.embed_tokens_per_layer.weight"]
+    rows, width = tensor["shape"]
+    start, end = tensor["data_offsets"]
+    if tensor["dtype"] != "BF16" or list(template.shape) != [width, rows] or end - start != rows * width * 2:
+        raise ValueError("incompatible source table")
+    offset = 8 + length + start
+    raw = np.memmap(path, mode="r", dtype=np.uint8, offset=offset, shape=(rows, width * 2))
+    return template._replace(tensor_type=gguf.GGMLQuantizationType.BF16, n_bytes=raw.nbytes, data_offset=offset, data=raw)
+
+
+def build(models, directory, safetensors=None):
     spec = json.loads(SPEC.read_text())
     readers = {}
     parents = {}
-    for quant in ("Q4_K_M", "BF16"):
+    for quant in (["Q4_K_M"] if safetensors else ["Q4_K_M", "BF16"]):
         path = models / f"gemma-4-E2B-it-{quant}.gguf"
         digest = sha256(path)
         if spec["backbone_sha256"].get(digest) != path.name:
             raise ValueError(f"unexpected parent GGUF: {path.name}")
         parents[path.name] = digest
         readers[quant] = gguf.GGUFReader(path)
-    base, source = readers["Q4_K_M"], readers["BF16"]
-    if base.endianess != source.endianess:
-        raise ValueError("incompatible byte orders")
-    replacement = next(t for t in source.tensors if t.name == TABLE)
+    base = readers["Q4_K_M"]
     original = next(t for t in base.tensors if t.name == TABLE)
+    if safetensors:
+        lock = json.loads(SPEC.with_name("reference-sources.json").read_text())["hf_reference"]
+        digest = sha256(safetensors)
+        if digest != lock["files"]["model.safetensors"]["digest"] or base.endianess != gguf.GGUFEndian.LITTLE:
+            raise ValueError("incorrect original safetensors snapshot or byte order")
+        parents[safetensors.name] = digest
+        replacement = original_bf16_table(safetensors, original)
+    else:
+        source = readers["BF16"]
+        if base.endianess != source.endianess:
+            raise ValueError("incompatible byte orders")
+        replacement = next(t for t in source.tensors if t.name == TABLE)
     if list(original.shape) != list(replacement.shape) or original.tensor_type == replacement.tensor_type:
         raise ValueError("PLE table must have the same shape and a different representation")
     chosen = [replacement if t.name == TABLE else t for t in base.tensors]
@@ -78,11 +106,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("models", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--safetensors", type=Path, help="take the BF16 table directly from the pinned original weights")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("select a new output directory")
     with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         directory = Path(temp) / "mixed"
         directory.mkdir()
-        build(args.models, directory)
+        build(args.models, directory, args.safetensors)
         directory.rename(args.output)
