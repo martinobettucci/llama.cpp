@@ -10,10 +10,14 @@
 
 **Compatibility.** The decision bundle records SHA-256 digests for each accepted backbone, adapter and head, and the training revision. The server verifies the bundle before loading the hybrid model. It checks the Gemma architecture, layer count, embedding width, five delimiter spellings, readout type, matrix shapes and temperature. Callers should select a trusted config alongside the weights. A local config is a compatibility declaration, not a signature from the publisher.
 
-**Current limits.** The decision port covers text. The stock LLM routes retain their upstream multimodal loading path. A decision row must fit the slot context and its readout suffix must fit one batch. Apple Metal, CUDA, Vulkan and ROCm need hardware validation. Local integration checks invoke the real route handlers and scheduler. The transport-level checks require a listener-capable host.
+**Current limits.** The decision port covers text. The stock LLM routes retain their upstream multimodal loading path. A decision row must fit the slot context. The scheduler copies the hidden rows at option endings and the final decision position into request-local storage as each logical batch finishes. Releasing the slot clears those rows. Apple Metal, CUDA, Vulkan and ROCm need hardware validation. Local integration checks invoke the real route handlers and scheduler. The transport-level checks require a listener-capable host.
 
 ## Measured CPU allocations
 
 On the Ryzen 7 7735HS, the Q4_K_M Linux build reported 2,195,564,684 bytes of host model buffers and 1,121,845,248 bytes of CPU repack buffers. The active decision bundle added 96,632,832 bytes of LoRA buffers and a 3,149,616-byte pointer arena. That is 3.01% of the backbone allocation. Sharing the backbone reduces the sum of those weight allocations by 49.26% relative to two independent native loads, calculated as `1 - (B + D) / (2B + D)`, with B the backbone allocation and D the decision allocation.
 
 Linux can share file-backed pages across two independent processes. The peak sampled PSS was 3.815 GiB across both warmed Q4_K_M processes and 3.072 GiB for the mixed hybrid process in this run. That is a 19.5% reduction in peak sampled PSS. The dual-process comparator here uses a native Q4_K_M decision process. The original D1A Torch process requires a separate comparison. The CPU backend reports a distinct compute buffer and an 18,874,368-byte context allocation for the 1024-token two-slot workload.
+
+## Separate contexts on one model
+
+The CPU probe attached a second chat context directly to the same model pointer. On one 82-token decision row, all 35 residual-layer dumps and the final normalized readout rows were byte-identical between the one-context and two-context probes. Chat logits in the isolated context retained their original digest after the decision. Each 256-token context reported 4,718,592 bytes of context memory and 143,663,104 bytes of compute buffers with the trace settings. The model buffers describe the same shared allocation in both reports. The production scheduler uses one context to avoid the second set of context and compute buffers.

@@ -30,7 +30,7 @@ curl -sS -H 'Content-Type: application/json' --data-binary @examples/dual-mode/r
 python examples/dual-mode/client.py
 ```
 
-For LLM-only serving, supply the model path and omit the three decision options. The example uses two scheduler slots. Their context windows must each accommodate the state and the longest individual question. Increase the logical batch size if the suffix from the first option end to the final decision marker exceeds one batch.
+For LLM-only serving, supply the model path and omit the three decision options. The example uses two scheduler slots. Their context windows must each accommodate the state and the longest individual question. The scheduler retains option-ending rows across logical batches. It supports up to 255 options per question within the slot context.
 
 ## Reproduce the scheduler exercise
 

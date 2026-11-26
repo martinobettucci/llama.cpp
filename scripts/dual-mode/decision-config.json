@@ -70,7 +70,6 @@
   ],
   "limits": {
     "max_options": 255,
-    "max_row": "slot context",
-    "max_readout_suffix": "logical batch size"
+    "max_row": "slot context"
   }
 }
