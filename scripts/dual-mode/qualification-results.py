@@ -1,0 +1,63 @@
+"""Evaluate the brief's numerical targets from one qualify-cuda.sh run."""
+import argparse
+import json
+from pathlib import Path
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def summarize(directory):
+    stress = [json.loads(s) for s in (directory / "stress.jsonl").read_text().splitlines()]
+    buffers = next(r["backend_memory"] for r in stress if r.get("phase") == "after_load")
+    base_bytes = sum(row["model_bytes"] for row in buffers)
+    weights = next(r["decision_weights"] for r in stress if "decision_weights" in r)
+    extra = weights["adapter_buffer_bytes"] + weights["head_arena_bytes"]
+    allocations = next(r["stable_tensor_allocations"] for r in stress if "stable_tensor_allocations" in r)
+    generation = read(directory / "chat/metrics.json")
+    throughput = generation["median_decode_change_percent"]
+    runs = read(directory / "chat/runs.json")
+    mixed = next(r for r in stress if "completed_mixed_requests" in r)
+    precisions = {}
+    for quant in ("BF16", "Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M"):
+        suites = read(directory / quant / "metrics.json")
+        precisions[quant] = {
+            name: dict(cases=s["n"], outside_boundary_cases=s["outside_boundary_n"],
+                       agreement=s["outside_boundary_agreement"], accuracy_delta=s["accuracy_delta"],
+                       passes=s["outside_boundary_n"] > 0 and s["outside_boundary_agreement"] >= 0.99
+                       and s["accuracy_delta"] >= -0.01 and s["output_tokens"] == 0)
+            for name, s in suites.items()
+        }
+    memory = {}
+    for scenario in "ABCDEF":
+        measurement = read(directory / "memory" / f"{scenario}.json")
+        memory[scenario] = dict(peak_pss=measurement["peak_sample_by_total_pss_bytes"]["Pss"],
+                                peak_vram=measurement["nvidia_process_memory"]["peak_sample_bytes"])
+    # Equal backbone representation and placement, with the decision weights counted once in both designs.
+    saving = base_bytes / (2 * base_bytes + extra)
+    http = read(directory / "http/results.json")
+    tested = {name: row["cases"] for name, row in precisions["Q8_0"].items()}
+    checks = dict(q8_reference=tested == {"jevbench-original": 72, "kev-v7-test": 24, "strands-v18-generated": 12}
+                  and all(row["passes"] for row in precisions["Q8_0"].values()),
+                  q8_gpu_weights=any(r["backend"] == "CUDA0" and r["model_bytes"] > 0 for r in buffers),
+                  stable_weight_addresses=allocations > 0, decision_overhead=0 < extra / base_bytes < 0.10,
+                  equal_backbone_weight_saving=saving >= 0.40, chat_throughput=throughput > -5,
+                  http_decision_tokens=http["decision_generated_tokens"] == 0,
+                  streaming_overlap=http["stream_overlap"]["decision_output_tokens"] == 0,
+                  mixed_requests=mixed["completed_mixed_requests"] == 16 and mixed["cancelled_streams"] == 1,
+                  reference_logits=len(runs) == 4 and len({r["fingerprint"] for r in runs}) == 1,
+                  warm_trials=generation["hybrid"]["n"] == generation["upstream"]["n"] == 24,
+                  encoding_parity=read(directory / "encoding.json")["matching_causal_rows"] == 124)
+    return dict(q8_acceptance=checks, precision_by_suite=precisions, q8_backbone_buffer_bytes=base_bytes,
+                q8_decision_buffer_bytes=extra, q8_stable_tensor_allocations=allocations,
+                q8_modeled_equal_backbone_weight_saving_fraction=saving, bf16_sampled_memory_bytes=memory,
+                q8_median_decode_change_percent=throughput)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    report = summarize(parser.parse_args().directory)
+    print(json.dumps(report, indent=2))
+    raise SystemExit(0 if all(report["q8_acceptance"].values()) else 1)
