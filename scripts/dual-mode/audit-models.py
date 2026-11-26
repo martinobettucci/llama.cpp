@@ -147,11 +147,14 @@ def main():
             if exact and a["dtype"] == b["dtype"] and row["base_raw_sha256"] == row["candidate_raw_sha256"]:
                 shared += a["bytes"]
         rows.append(row)
-    summary = {"base_parameters": sum(t["parameters"] for t in base.values()),
+    summary = {"base_bytes": sum(t["bytes"] for t in base.values()),
+               "base_parameters": sum(t["parameters"] for t in base.values()),
                "candidate_bytes": sum(t["bytes"] for t in candidate.values())}
     if not args.headers_only:
         summary.update(shared_tensor_bytes=shared, equal_tensor_fraction=equal_tensors/len(base),
                        equal_parameter_fraction=equal_params/summary["base_parameters"])
+        summary["shared_weight_ratio"] = shared / summary["base_bytes"]
+        summary["candidate_bytes_without_exact_match"] = summary["candidate_bytes"] - shared
     args.output.write_text(json.dumps({"summary": summary, "tensors": rows}, allow_nan=False)+"\n")
 
 

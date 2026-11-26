@@ -4,6 +4,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
+from urllib.parse import quote
 
 
 def verify(path, entry):
@@ -25,18 +27,32 @@ def verify(path, entry):
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("workspace", type=Path)
 parser.add_argument("--repo", help="limit verification to one Hub repository ID")
+parser.add_argument("--fetch-weights", action="store_true", help="resume safetensors files from one pinned audit manifest")
 args = parser.parse_args()
+if args.fetch_weights and not args.repo:
+    parser.error("--fetch-weights requires --repo")
 root = args.workspace.resolve()
 paths = {"unsloth--gemma-4-E2B-it-GGUF": "gemma", "google--gemma-4-E2B-it-training": "gemma", "google--gemma-4-E2B": "pretrained",
          "JohnP1--d1a-e2b-it": "d1a", "ninhnv--chon-1.0-e2b": "chon"}
+matched = False
 for manifest in sorted((root / "audit/hub").glob("*.json")):
     dest = root / "models" / paths.get(manifest.stem, "audit/" + manifest.stem)
     model = json.loads(manifest.read_text())
     if args.repo and args.repo != model["id"]:
         continue
+    matched = True
     for obj in model["siblings"]:
         path = dest / obj["rfilename"]
         partial = path.with_name(path.name+".part")
+        if args.fetch_weights and path.suffix == ".safetensors":
+            if path.is_file():
+                verify(path, obj)
+                continue
+            path.parent.mkdir(exist_ok=True, parents=True)
+            if not partial.exists() or partial.stat().st_size < obj["size"]:
+                url = f"https://huggingface.co/{model['id']}/resolve/{model['sha']}/{quote(obj['rfilename'])}"
+                print(f"fetch {model['sha']} {path.relative_to(root)}", flush=True)
+                subprocess.run(["curl", "-fLsS", "--retry", "3", "--continue-at", "-", "--output", partial, url], check=True)
         try:
             size = partial.stat().st_size
         except FileNotFoundError:
@@ -57,3 +73,5 @@ for manifest in sorted((root / "audit/hub").glob("*.json")):
             verify(path, obj)
         partial.unlink(missing_ok=True)
         print(f"verified {path.relative_to(root)}")
+if not matched:
+    parser.error("no matching Hub manifest in the workspace")
