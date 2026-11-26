@@ -32,9 +32,10 @@ def distribution(row):
     return p
 
 
-def summarize(cases, rows, reference):
+def summarize(cases, rows, reference, boundary_margin):
     hits, conf, brier, nll, elapsed = [], [], [], [], []
     agreement, kl, delta, ref_hits = [], [], [], []
+    margins, flips, ref_brier = [], [], []
     for case in cases:
         identifier, target = case["id"], case["target"]
         row = rows[identifier]
@@ -47,10 +48,17 @@ def summarize(cases, rows, reference):
         elapsed.append(row["seconds"])
         if reference:
             ref = distribution(reference[identifier])
-            if p.keys() != ref.keys():
+            if row["response"]["answers"]["q"]["type"] != reference[identifier]["response"]["answers"]["q"]["type"] or p.keys() != ref.keys():
                 raise ValueError("mismatched labels for " + identifier)
             best = max(ref, key=ref.get)
             agreement.append(winner == best)
+            ordered = sorted(ref.values(), reverse=True)
+            margin = ordered[0] - (ordered[1] if len(ordered) > 1 else 0.)
+            margins.append(margin)
+            ref_brier.append(sum((v - (k == target))**2 for k, v in ref.items()))
+            if best != winner:
+                flips.append(dict(case_id=identifier, target=target, reference=best, native=winner,
+                                  reference_margin=margin, native_probabilities=p, reference_probabilities=ref))
             ref_hits.append(best == target)
             kl.append(sum(v * math.log(v / max(1e-300, p[k])) for k, v in ref.items() if v > 0))
             delta.append(max(abs(ref[k]-p[k]) for k in p))
@@ -60,7 +68,11 @@ def summarize(cases, rows, reference):
                   seconds_p50_p95_p99=np.percentile(elapsed, [50, 95, 99]).tolist(),
                   decisions_per_second=len(hits)/sum(elapsed), output_tokens=0)
     if reference:
-        result.update(agreement=np.mean(agreement), kl_reference_to_cpp=np.mean(kl),
+        outside = np.array(margins) > boundary_margin
+        result.update(reference_accuracy=np.mean(ref_hits), reference_brier=np.mean(ref_brier),
+                      boundary_margin=boundary_margin, outside_boundary_n=int(outside.sum()),
+                      outside_boundary_agreement=float(np.mean(np.array(agreement)[outside])) if outside.any() else None,
+                      near_boundary_n=int((~outside).sum()), argmax_flips=flips, agreement=np.mean(agreement), kl_reference_to_cpp=np.mean(kl),
                       max_probability_error=max(delta), accuracy_delta=np.mean(hits)-np.mean(ref_hits))
     return result
 
@@ -69,7 +81,11 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("cases", type=Path)
 parser.add_argument("results", type=Path)
 parser.add_argument("--reference", type=Path)
+parser.add_argument("--boundary-margin", type=float, default=.05,
+                    help="a case is outside the boundary when the top two reference probabilities differ by more than this value")
 args = parser.parse_args()
+if not 0 <= args.boundary_margin <= 1:
+    parser.error("--boundary-margin must be in [0,1]")
 groups = defaultdict(list)
 rows = load_outputs(args.results)
 reference = load_outputs(args.reference) if args.reference else None
@@ -79,4 +95,4 @@ if len(ids) != len(cases) or ids != rows.keys() or (reference is not None and id
     raise ValueError("case IDs must match exactly across all inputs")
 for case in cases:
     groups[case["suite"]].append(case)
-print(json.dumps({name: summarize(items, rows, reference) for name, items in groups.items()}, indent=2))
+print(json.dumps({name: summarize(items, rows, reference, args.boundary_margin) for name, items in groups.items()}, indent=2))

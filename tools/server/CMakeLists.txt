@@ -78,3 +78,9 @@ target_compile_features(${TARGET} PRIVATE cxx_std_17)
 # Run the real scheduler and HTTP request handlers without opening a listener.
 add_executable(test-dual-mode EXCLUDE_FROM_ALL ../../tests/test-dual-mode.cpp)
 target_link_libraries(test-dual-mode PRIVATE server-context vendor::hash)
+
+add_executable(test-d1a-encoding EXCLUDE_FROM_ALL ../../tests/test-d1a-encoding.cpp)
+target_link_libraries(test-d1a-encoding PRIVATE server-context)
+
+add_executable(test-d1a-trace EXCLUDE_FROM_ALL ../../tests/test-d1a-trace.cpp)
+target_link_libraries(test-d1a-trace PRIVATE server-context vendor::hash)
