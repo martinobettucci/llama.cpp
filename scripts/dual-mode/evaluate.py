@@ -23,9 +23,12 @@ def evaluate(args, output):
             raise ValueError(f"{selected} is a software device")
         layers = "99"
         extra = ["--device", args.device]
+    batch, ubatch = ("512", "512") if args.mmproj else ("256", "128")
+    if args.mmproj:
+        extra.extend(["--mmproj", args.mmproj])
     cmd = [binary, "--cases", args.cases, "-m", args.backbone, "--decision-adapter", args.decision / "adapter-f32.gguf",
            "--decision-head", args.decision / "head-f32.gguf", "--decision-config", args.config or args.decision / "decision-config.json",
-           "-c", "8192", "-np", "2", "-b", "256", "-ub", "128", "-t", str(args.threads),
+           "-c", "8192", "-np", "2", "-b", batch, "-ub", ubatch, "-t", str(args.threads),
            "--threads-batch", str(args.threads), "-ngl", layers, "--no-warmup", *extra]
     command = [str(s) for s in cmd]
     results = output / "results.jsonl"
@@ -58,6 +61,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--config", type=Path)
+    parser.add_argument("--mmproj", type=Path, help="shared Gemma projector for media evaluation")
     parser.add_argument("--threads", type=int, default=6)
     parser.add_argument("--device", required=True, help="CPU or an identifier from the binary's --list-devices output")
     args = parser.parse_args()
