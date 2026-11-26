@@ -44,6 +44,17 @@ The test calls the same route handlers and scheduler used by the HTTP listener. 
 
 The protocol represents score criteria as an ordered JSON array. Results use zero-based level keys and report their probability-weighted mean. Noul returns the probability of the affirmative option. Choice returns the most probable key and the TypeSafe confidence computed from the distribution.
 
+## Resident server and parallel HTTP replay
+
+The Q8 launcher starts one loopback server on port 8080. It keeps the two modes loaded across idle periods with `--sleep-idle-seconds -1`. Its text load-test settings allocate 64 slots with 512 context tokens per slot. Choose the context size for your prompts and available VRAM. End the process to release the GPU.
+
+```sh
+scripts/dual-mode/serve-resident.sh build-dual/bin/llama-server /path/to/release-q8-cuda-final
+python3 scripts/dual-mode/resident-load.py build-dual/bin/llama-server /path/to/release-q8-cuda-final /path/to/new-results
+```
+
+Run the commands separately. The second starts and stops its own server on a free port and needs NVIDIA's `nvidia-smi`. Each of 24 cells has four synchronized waves by default. Clients establish independent HTTP connections before sending their requests together. Load levels are 2, 4, 8, 16, 32 and 64, with 25%, 50%, 75% or 100% chat. At two clients the quarter fractions are exact across successive waves. The two short chat prompts stream 32 tokens. The two decision fixtures use a single yes/no question with an isolated reference probability. The benchmark records raw requests, client-observed time to first content, completion latency, successful requests per second of burst time, active slots from the server log, and GPU memory per server PID between bursts. This measures short bursts on a warm text server. To repeat with Gemma's large per-layer token embedding table explicitly assigned to CUDA, pass `--gpu-ple` to the benchmark, or append `-ot '^per_layer_token_embd\.weight$=CUDA0'` to the server launcher.
+
 ## Running on a GPU
 
 For NVIDIA CUDA, build on a host with a working NVIDIA driver and CUDA toolkit. For Vulkan, install the Vulkan development headers and loader, SPIRV-Headers and the GLSL compiler. Use a separate build directory per backend.
@@ -168,3 +179,9 @@ The small image cases are in `tests/dual-mode-image-cases.jsonl`. Create reprodu
 With the D1A bundle loaded, `GET /props` returns `decision_weights` with architecture, adapter buffer bytes, head arena bytes and calibration temperature. The metrics endpoint exposes decode calls and generated tokens when started with `--metrics`. The loopback check reads the counters immediately before and after a strict decision.
 
 Run `check-http.py SERVER MODEL BUNDLE NEW_DIRECTORY --d1a-sdk --stream-concurrency --llm-only` in the prepared workspace with the D1A client on `PYTHONPATH`. It checks the three decision types, rejects an empty question map, an unknown type, malformed scoring levels and 256 options, then replays the valid request. After the hybrid server stops, the same executable starts with only the Gemma weights. The test checks its deterministic chat reply, absence of decision allocations and HTTP 501 when a decision is requested. Both local servers terminate before the command exits.
+
+## Weights and measured concurrency
+
+The [model distribution on Hugging Face](https://huggingface.co/mbCrypto/gemma-4-E2B-it-D1A-GGUF) pairs the Gemma backbone with the D1A adapter and pointer head. The Q8 resident launcher accepts the bundle directory. To select another backbone, set `DUAL_MODE_MODEL` and `DUAL_MODE_CONFIG` to the GGUF and its matching fingerprint configuration.
+
+The [Q8 benchmark](resident-q8.md) and [edited Q4 benchmark](resident-q4.md) cover 2 through 64 simultaneous clients with both embedding placements. [Q4 editing and quality results](q4-weight-edit.md) describe the fixed-size weight edit and its comparison to the original Q4.
