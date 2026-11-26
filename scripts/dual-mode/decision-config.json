@@ -25,5 +25,52 @@
     "47c7dd43f7223dd4cf8bfa5fe73b4eaaa9e91f286d7b29e7a60e9b747e7a2b63": "gemma-4-E2B-it-UD-Q5_K_XL.gguf",
     "ae15474bc78f68c6a44bd17cad32f672b9501d90c4a0eed2fceeb6878ed530c5": "gemma-4-E2B-it-UD-Q6_K_XL.gguf",
     "ea689103802cf7edb3b3e7d606f96ee649d7e693d1bfb23a9ab507005dae4b8b": "gemma-4-E2B-it-UD-Q8_K_XL.gguf"
+  },
+  "base_model": "google/gemma-4-E2B-it",
+  "decision_model": "JohnP1/d1a-e2b-it",
+  "decision_revision": "0b96589e3140efe5467a2a9d28eb3f3db262209c",
+  "adapter": {
+    "type": "LoRA",
+    "dtype": "F32",
+    "rank": 16,
+    "alpha": 32,
+    "scale": 2,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "up_proj",
+      "gate_proj",
+      "down_proj"
+    ]
+  },
+  "pointer": {
+    "dtype": "F32",
+    "hidden_size": 1536,
+    "projection_size": 256,
+    "temperature": 1.4142135623730947
+  },
+  "template": {
+    "leading": [
+      2
+    ],
+    "state": 6,
+    "question": 7,
+    "option_start": 8,
+    "option_end": 9,
+    "decision": 10,
+    "order": "BOS state_marker state question_marker instructions (option_start option option_end)+ decision_marker"
+  },
+  "attention": "causal",
+  "question_types": [
+    "choice",
+    "noul",
+    "score"
+  ],
+  "limits": {
+    "max_options": 255,
+    "max_row": "slot context",
+    "max_readout_suffix": "logical batch size"
   }
 }

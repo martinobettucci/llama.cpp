@@ -1,4 +1,5 @@
 #include "llama-adapter.h"
+#include "llama-ext.h"
 
 #include "llama-impl.h"
 #include "llama-mmap.h"
@@ -499,6 +500,14 @@ int32_t llama_adapter_meta_val_str_by_index(const llama_adapter_lora * adapter, 
     auto it = adapter->gguf_kv.begin();
     std::advance(it, i);
     return snprintf(buf, buf_size, "%s", it->second.c_str());
+}
+
+size_t llama_adapter_lora_buffer_bytes(const llama_adapter_lora * adapter) {
+    size_t bytes = 0;
+    for (const auto & buffer : adapter->bufs) {
+        bytes += ggml_backend_buffer_get_size(buffer.get());
+    }
+    return bytes;
 }
 
 void llama_adapter_lora_free(llama_adapter_lora * adapter) {

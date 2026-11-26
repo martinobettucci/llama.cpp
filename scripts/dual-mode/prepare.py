@@ -34,7 +34,9 @@ subprocess.run([sys.executable, ROOT / "convert_lora_to_gguf.py", "--base", base
                 "--outfile", decision / "adapter-f32.gguf", decision], check=True)
 subprocess.run([sys.executable, HERE / "convert-head.py", decision, decision / "head-f32.gguf"], check=True)
 spec = json.loads((HERE / "decision-config.json").read_text())
-for path, expected in [(decision / "adapter-f32.gguf", spec["adapter_sha256"]),
+quant_name = f"gemma-4-E2B-it-{args.quant}.gguf"
+quant_digest = next(digest for digest, name in spec["backbone_sha256"].items() if name == quant_name)
+for path, expected in [(base / quant_name, quant_digest), (decision / "adapter-f32.gguf", spec["adapter_sha256"]),
                        (decision / "head-f32.gguf", spec["head_sha256"])]:
     with path.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
