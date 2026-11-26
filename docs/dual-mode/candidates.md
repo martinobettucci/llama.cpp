@@ -64,6 +64,12 @@ Of the 245 attention and MLP projection matrices, 205 changed. In each changed m
 See the workspace results in `audit/differentials/strands-v2-it.json` and `audit/differentials/strands-v2-rank-cuda.json`. The comparison used `audit-models.py` on the backbone plus readout and `merged-rank.py` on the matched decoder projections.
 
 
+## Jevling merged weights
+
+The verified BF16 checkpoint contains 1,951 tensors. The comparison with Google IT found 1,745 byte-identical tensors and 206 modified tensors. The other 60 Google tensors are absent from this export. Both the ordinary token embedding table and the per-layer embedding table match exactly. All 205 retained decoder attention/MLP projection weights changed, as did the final text normalization weight. Exact sharing covers 6,537,529,286 bytes (63.80% of Google IT). Storing the unmatched weights as published would add 3,671,067,648 bytes. See `audit/differentials/jevling-it.json` for each tensor.
+
+The published reader tokenizes the state and each question separately, reads the logits of answer letters at the last token of each question and applies softmax. The model card states that calibration at temperature 1.10 was folded into the final normalization. This changes a chat weight as well as the decision logits. [Jevling model card at the audited revision](https://huggingface.co/BricksDisplay/jevling-e2b-v1/blob/8257dcaeb8935488629d08f0418dedcdd18e3673/README.md)
+
 ## Jeff-Gemma4-E2B v1.0
 
 The two verified shards contain 540 text tensors. The 92 exact matches include the 4,697,620,480-byte per-layer token embedding table. The other 448 tensors changed. Jeff also stores a dedicated 255 × 1,536 BF16 readout. In total 4,697,709,126 bytes are shareable with the complete Google IT checkpoint (45.85%). Preserving all unmatched Jeff tensors in their original representations would add 4,560,212,992 bytes. The 1,471 remaining Google tensors are absent from the text-only export. The per-tensor hashes and errors are recorded in `audit/differentials/jeff-it.json`.
