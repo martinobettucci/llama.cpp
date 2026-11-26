@@ -22,7 +22,26 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def assemble(workspace, stage, quant, with_mmproj):
+def add_qualification(directory, stage, quant, backbone_sha):
+    run = json.loads((directory / quant / "run.json").read_text())
+    report = json.loads((directory / "summary.json").read_text())
+    if quant != "Q8_0" or run["backbone_sha256"] != backbone_sha:
+        raise ValueError("the RTX qualification must match the Q8_0 distribution")
+    if not (directory / "finished").is_file() or not report["q8_acceptance"] or not all(report["q8_acceptance"].values()):
+        raise ValueError("incomplete or failed RTX qualification")
+    for source, target in (("summary.json", "qualification.json"),
+                           ("Q8_0/metrics.json", "decision-metrics.json"), ("chat/metrics.json", "chat-metrics.json")):
+        shutil.copyfile(directory / source, stage / target)
+    return ("## NVIDIA validation\n\n"
+            f"The native Q8_0 evaluation used {run['device']}. Recreate the 108 public requests with "
+            "`engine/scripts/dual-mode/make-cases.py` from the revisions in `reference-sources.json` "
+            f"in the same scripts directory. The SHA-256 of the JSONL input is `{digest(directory / 'cases.jsonl')}`. "
+            "The per-suite results and warm generation timings are in "
+            "`decision-metrics.json` and `chat-metrics.json`. See `qualification.json` for the "
+            "precision comparisons, measured host and device memory and numerical acceptance checks.")
+
+
+def assemble(workspace, stage, quant, with_mmproj, qualification=None):
     if git("status", "--porcelain", "--untracked-files=normal"):
         raise ValueError("commit the intended fork source before packaging")
     subprocess.run(["git", "-C", ENGINE, "merge-base", "--is-ancestor", UPSTREAM, "HEAD"], check=True)
@@ -37,13 +56,14 @@ def assemble(workspace, stage, quant, with_mmproj):
     if with_mmproj:
         for sha, name in spec["projector_sha256"].items():
             artifacts.append((base.parent / name, sha))
-        media_note = "For image input, add `--mmproj mmproj-F16.gguf` to the server command. Both routes share this Gemma projector."
+        media_note = "For image, audio and video input, add `--mmproj mmproj-F16.gguf` to the server command. Both routes share this Gemma projector."
     for src, expected in artifacts:
         target = stage / src.name
         shutil.copyfile(src, target)
         if digest(target) != expected:
             raise ValueError(f"invalid release weight: {src.name}")
     shutil.copyfile(spec_path, stage / spec_path.name)
+    validation = add_qualification(qualification, stage, quant, base_sha) if qualification else ""
     commit = git("rev-parse", "HEAD")
     subprocess.run(["git", "-C", ENGINE, "archive", "--format=tar.gz", "--prefix=engine/",
                     "-o", stage / "inference-source.tar.gz", commit], check=True)
@@ -69,23 +89,29 @@ This distribution pairs Google's Gemma 4 E2B-it for chat with John Soliva's D1A 
 
 ## Build and run
 
-Download the backbone, adapter and head GGUF files, the decision configuration and the source archive into one directory. On Linux with CMake and a C++17 compiler, run the following commands there.
+Place the distributed files in one directory. On Linux with an NVIDIA GPU, a compatible driver, a CUDA toolkit, CMake and a C++17 compiler, run the following commands there. The native server uses the CUDA libraries directly.
 
 ```sh
+sha256sum --check SHA256SUMS
 tar -xzf inference-source.tar.gz
-engine/scripts/dual-mode/build.sh
-engine/build-dual/bin/llama-server -m {base.name} --alias gemma \\
+engine/scripts/dual-mode/build.sh -DGGML_CUDA=ON
+engine/build-dual/bin/llama-server --list-devices
+engine/build-dual/bin/llama-server -m {base.name} --alias gemma --host 127.0.0.1 --device CUDA0 -ngl 99 \\
   --decision-adapter adapter-f32.gguf --decision-head head-f32.gguf \\
   --decision-config decision-config.json -c 8192 -np 2 -b 256 -ub 128
 ```
 
 {media_note}
 
+For a CPU build, use `engine/scripts/dual-mode/build.sh` and start the server with `-ngl 0` in place of the CUDA device and offload flags.
+
 Send chat requests to `/v1/chat/completions`. The decision example uses the state and three typed questions in the source distribution.
 
 ```sh
 curl -sS -H 'Content-Type: application/json' --data-binary @engine/examples/dual-mode/request.json http://127.0.0.1:8080/v1/systemone
 ```
+
+{validation}
 
 ## Credits and versions
 
@@ -109,6 +135,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--quant", default="Q4_K_M", choices=["Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0", "BF16"])
     parser.add_argument("--mmproj", action="store_true", help="include the pinned F16 Gemma projector")
+    parser.add_argument("--qualification", type=Path, help="attach a completed Q8_0 NVIDIA qualification")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
@@ -116,5 +143,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         stage = Path(temporary) / "payload"
         stage.mkdir()
-        assemble(args.workspace.resolve(), stage, args.quant, args.mmproj)
+        assemble(args.workspace.resolve(), stage, args.quant, args.mmproj, args.qualification)
         os.rename(stage, output)
