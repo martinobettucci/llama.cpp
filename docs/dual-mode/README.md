@@ -118,17 +118,42 @@ The transport test starts a local server on an available loopback port, exercise
 
 ## Compare candidate runtimes
 
-Use the same case file for every candidate and keep the original output record. Set `PYTHONPATH` to include `reference/chon` and `reference/strands-decider/src` in a PyTorch environment with their pinned dependencies. The Chon invocation uses its rank-64 adapter, the IT training backbone and its published calibration. Its optional reasoning generation is disabled. The Strands v2 invocation uses its own merged checkpoint and dedicated readout, with a full forward pass per question.
+Use the locked 108-case file, the same physical GPU and a new output path for each replay. The workspace has a dedicated PyTorch environment for Strands. Fetch the additional public source readers, then fetch the published checkpoint files by their locked Hub revisions. The downloader verifies existing files and resumes partial downloads. The following commands use the ClassOne and Jeff readers that produced the comparison table.
 
 ```sh
-python engine/scripts/dual-mode/candidate-reference.py chon models/chon benchmarks/cases.jsonl \
-  --backbone models/gemma --device cpu >chon.jsonl
-python engine/scripts/dual-mode/candidate-reference.py strands-v2 \
-  models/audit/StrandsAgents--strands-decider-E2B-gemma4-v2-2611 benchmarks/cases.jsonl --device cpu >strands-v2.jsonl
-python engine/scripts/dual-mode/metrics.py benchmarks/cases.jsonl strands-v2.jsonl --reference d1a-original.jsonl
+s=engine/scripts/dual-mode
+./run-limited.sh .venv/bin/python "$s/fetch-reference.py" . --candidate-sources
+for repo in devops-thiago/classone-gemma4-e2b jeff-legacy/Jeff-Gemma4-E2B; do
+  files=(config.json model.safetensors.index.json tokenizer_config.json tokenizer.json chat_template.jinja)
+  case "$repo" in
+    devops-thiago/*) files+=(classone_heads.pt gemma4_e2b_codebook_v1.json) ;;
+    jeff-legacy/*) files+=(decision_config.json) ;;
+  esac
+  args=()
+  for f in "${files[@]}"; do args+=(--fetch-file "$f"); done
+  ./run-limited.sh .venv/bin/python "$s/check-downloads.py" . --repo "$repo" --fetch-weights "${args[@]}"
+done
 ```
 
-Strands v2 reports one output token per typed answer in its usage record. The comparator preserves this convention. D1A and Chon in the configurations above require zero reported output tokens.
+Run these commands in Bash from the workspace root. Each `--trace-passes` record includes the device, batch size and sequence length seen at the first text decoder layer. The measurements in the candidate comparison used BF16 with the per-layer embedding table on the host.
+
+```sh
+cases=benchmarks/cases.jsonl
+out=benchmarks/candidate-replay
+mkdir "$out"
+replay() {
+  local py=$1 src=$2 runtime=$3 checkpoint=$4
+  shift 4
+  ./run-limited.sh env HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 PYTHONPATH="$src" \
+    "$py" "$s/candidate-reference.py" "$runtime" "$checkpoint" "$cases" "$@" \
+    --device cuda --cpu-ple --trace-passes --output "$out/$runtime.jsonl" || return
+  ./run-limited.sh .venv/bin/python "$s/metrics.py" "$cases" "$out/$runtime.jsonl" > "$out/$runtime-metrics.json"
+}
+replay .venv/bin/python "$PWD/reference/classone/src" classone models/audit/devops-thiago--classone-gemma4-e2b
+replay .venv/bin/python "$PWD/reference/jeff-v1/src" jeff models/audit/jeff-legacy--Jeff-Gemma4-E2B
+```
+
+With the corresponding local checkpoints, the same function accepts `chon` (source directory `reference/chon`, checkpoint `models/chon`, extra arguments `--backbone models/gemma`), `jevling` (Transformers in the project venv) and both Strands readers (`.venv-strands/bin/python`, source directory `reference/strands-decider/src`). Only Strands v1 requires `--backbone models/gemma`. Both Strands APIs count one output token per typed answer. Their original usage and probabilities are preserved in the results. The per-suite metrics align ClassOne's one-based ordinal probability keys with the zero-based case labels.
 
 ## Shared image, audio and video input
 
