@@ -12,10 +12,18 @@ from huggingface_hub import hf_hub_download
 
 def snapshot(directory, repo, commit):
     if not directory.exists():
-        directory.mkdir(parents=True)
-        subprocess.run(["git", "init", "-q", directory], check=True)
-        subprocess.run(["git", "-C", directory, "fetch", "--depth", "1", "https://github.com/" + repo, commit], check=True)
-        subprocess.run(["git", "-C", directory, "checkout", "--detach", "FETCH_HEAD"], check=True)
+        directory.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=directory.parent) as tmp:
+            checkout = Path(tmp) / "checkout"
+            subprocess.run(["git", "init", "-q", checkout], check=True)
+            subprocess.run(["git", "-C", checkout, "fetch", "--depth", "1",
+                            "https://github.com/" + repo, commit], check=True)
+            subprocess.run(["git", "-C", checkout, "checkout", "--detach", commit], check=True)
+            try:
+                checkout.rename(directory)
+            except OSError:
+                if not directory.is_dir():
+                    raise
     if not (directory / ".git").exists():
         # This workspace also accepts a source archive extracted at the pinned commit.
         with tempfile.TemporaryDirectory() as tmp:
@@ -57,12 +65,18 @@ def verified(path, entry):
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("workspace", type=Path)
-parser.add_argument("--weights-only", action="store_true")
+selection = parser.add_mutually_exclusive_group()
+selection.add_argument("--weights-only", action="store_true")
+selection.add_argument("--candidate-sources", action="store_true",
+                       help="fetch or verify only the additional readers used in the candidate study")
 args = parser.parse_args()
 lock = json.loads(Path(__file__).with_name("reference-sources.json").read_bytes())
 if not args.weights_only:
-    for name, source in lock["sources"].items():
+    group = "candidate_sources" if args.candidate_sources else "sources"
+    for name, source in lock[group].items():
         snapshot(args.workspace/"reference"/name, source["repo"], source["commit"])
+if args.candidate_sources:
+    raise SystemExit(0)
 base = args.workspace/"models/gemma"
 hf = lock["hf_reference"]
 for name, entry in hf["files"].items():
