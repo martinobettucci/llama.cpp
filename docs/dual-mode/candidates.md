@@ -76,6 +76,12 @@ The two verified shards contain 540 text tensors. The 92 exact matches include t
 
 The training configuration names the same Google IT revision as D1A. Jeff's full-weight fine-tune reads option codes, applies a scalar temperature of 1.01919 and uses a restricted set of answer logits. Its model card reports 81.6% panel accuracy and 29 ms per request on an RTX PRO 6000. The publisher used a separate panel and workstation. [Jeff model card at the audited revision](https://huggingface.co/jeff-legacy/Jeff-Gemma4-E2B/blob/e0fbb941b29635acbc69af49021576027e79cfd6/README.md)
 
+## Google pretrained and instruction-tuned backbones
+
+The Google pretrained checkpoint at `433813a669639fd7eaa83155828e9000ed357d53` has the same 2,011 tensor shapes as the Google IT training snapshot. Of these, 1,486 tensors matched byte for byte and 525 changed. Exact matches account for only 949,141,890 bytes (9.26% of the model). Both embedding tables changed. Their relative Frobenius differences with IT were 0.6387 for token embeddings and 0.3530 for per-layer embeddings. The measured files and per-tensor statistics are in `audit/differentials/google-pretrained-it.json`.
+
+The pretrained D1A and sungwon1110 Gev training metadata name Google pretrained revision `d29ff6b45f081a49ee2733a859c9c9c2d95d1a6f`. Their 16-rank adapters have the same target dimensions as D1A IT. The two D1A F32 pointer heads also have matching shapes, but all four tensors differ. Each specialization needs evaluation on its trained backbone. The production bundle pins the IT checkpoint and its separately trained head. [Pretrained D1A provenance](https://huggingface.co/JohnP1/d1a-e2b) · [Gev training provenance](https://huggingface.co/sungwon1110/gemma4-e2b-gev)
+
 ## Other scoring paths
 
 **Chon.** The HF reader uses the existing LM head at the final prompt position and gathers its answer-letter logits. It applies type-specific temperatures of 0.9928 for choice, 0.503 for yes/no and 0.8899 for score, followed by the configured post-calibration. For large choices, the pinned implementation handles at most 16 labels per group. A 32-option question needs two group scores followed by a score between the winners. A 255-option question needs 16 group scores and a final score between their winners. Group scores may share a batched forward call. The final probability is the group probability times the conditional probability within that group. [Pinned inference code](https://github.com/xoai/chon/blob/455e7b95853364a575253f8d960c9b04b51fe050/chon/infer.py)
