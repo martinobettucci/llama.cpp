@@ -1,4 +1,4 @@
-"""Run pinned Chon or Strands implementations on the same typed requests as D1A."""
+"""Score pinned candidate checkpoints on the same typed requests as D1A."""
 import argparse
 from contextlib import redirect_stdout
 import json
@@ -8,7 +8,7 @@ import tempfile
 import time
 
 import torch
-from reference_placement import place_on_cuda_with_host_ple
+from reference_placement import parameter_placement, place_on_cuda_with_host_ple
 
 
 def load(args):
@@ -29,6 +29,10 @@ def load(args):
         def evaluate(request):
             answers, usage = model.predict(request["state"], request["questions"])
             return {"answers": answers, "usage": usage}
+    elif args.runtime == "jevling":
+        from jevling_reference import load_jevling
+
+        torso, evaluate = load_jevling(args.checkpoint, args.device, args.cpu_ple)
     elif args.runtime == "strands-v1":
         from strands_decider.infer import load_engine
         from strands_decider.schema import SystemOneRequest
@@ -66,23 +70,19 @@ def load(args):
         def evaluate(request):
             return model.evaluate(Request.model_validate(request)).model_dump(mode="json", exclude_none=True)
 
-    placement = {"device": args.device}
-    if args.device == "cuda":
-        placed = sum(p.numel() * p.element_size() for p in torso.parameters() if p.is_cuda)
-        if not placed:
-            raise ValueError("reference decoder has no parameters on CUDA")
-        placement.update(device_name=torch.cuda.get_device_name(), cuda_parameter_bytes=placed)
-        print(json.dumps(placement), file=sys.stderr, flush=True)
-    return evaluate, placement
+    placement = parameter_placement(torso, args.device)
+    print(json.dumps(placement), file=sys.stderr, flush=True)
+    return evaluate, placement, torso
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("runtime", choices=["chon", "strands-v1", "strands-v2"])
+parser.add_argument("runtime", choices=["chon", "strands-v1", "strands-v2", "jevling"])
 parser.add_argument("checkpoint", type=Path)
 parser.add_argument("cases", type=Path)
 parser.add_argument("--backbone", type=Path)
 parser.add_argument("--device", required=True, choices=["cpu", "cuda", "mps"])
 parser.add_argument("--cpu-ple", action="store_true", help="keep the Gemma per-layer table on CPU")
+parser.add_argument("--trace-passes", action="store_true", help="record each invocation of the first Gemma decoder layer")
 parser.add_argument("--output", type=Path, help="save rows in a new JSONL file")
 args = parser.parse_args()
 if args.cpu_ple and args.device != "cuda":
@@ -90,11 +90,25 @@ if args.cpu_ple and args.device != "cuda":
 if not args.checkpoint.is_dir() or (args.backbone and not args.backbone.is_dir()):
     parser.error("local model directories are required")
 with redirect_stdout(sys.stderr):
-    evaluate, placement = load(args)
+    evaluate, placement, torso = load(args)
+passes = []
+if args.trace_passes:
+    layers = [m for name, m in torso.named_modules() if name.endswith("layers.0")
+              and type(m).__name__ == "Gemma4TextDecoderLayer"]
+    if len(layers) != 1:
+        raise ValueError("expected one first Gemma text decoder layer")
+
+    def record_pass(module, inputs, kwargs):
+        hidden = inputs[0] if inputs else kwargs["hidden_states"]
+        passes.append(dict(device=str(hidden.device), batch=hidden.shape[0], tokens_per_row=hidden.shape[1]))
+
+    layers[0].register_forward_pre_hook(record_pass, with_kwargs=True)
+
 out = args.output.open("x") if args.output else sys.stdout
 with torch.inference_mode(), args.cases.open() as stream:
     for line in stream:
         case = json.loads(line)
+        passes.clear()
         with redirect_stdout(sys.stderr):
             start = time.monotonic()
             response = evaluate(case["request"])
@@ -104,5 +118,10 @@ with torch.inference_mode(), args.cases.open() as stream:
         expected = len(response["answers"]) if args.runtime.startswith("strands-") else 0
         if response["usage"]["output_tokens"] != expected:
             raise ValueError(f"unexpected {args.runtime} usage on {case['id']}")
-        print(json.dumps({"case_id": case["id"], "runtime": args.runtime, **placement,
+        trace = {}
+        if args.trace_passes:
+            if not passes or any(p["device"].split(":")[0] != args.device for p in passes):
+                raise ValueError("missing decoder execution on the requested device")
+            trace["decoder_passes"] = passes
+        print(json.dumps({"case_id": case["id"], "runtime": args.runtime, **placement, **trace,
                           "cpu_ple": args.cpu_ple, "seconds": elapsed, "response": response}), file=out, flush=True)
