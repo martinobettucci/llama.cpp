@@ -10,9 +10,11 @@
 
 **Compatibility.** The decision bundle records SHA-256 digests for each accepted backbone, adapter and head, and the training revision. The server verifies the bundle before loading the hybrid model. It checks the Gemma architecture, layer count, embedding width, five delimiter spellings, readout type, matrix shapes and temperature. Callers should select a trusted config alongside the weights. A local config is a compatibility declaration, not a signature from the publisher.
 
-**Current limits.** The decision port accepts text and can insert the shared Gemma image, audio and video input spans after the D1A state delimiter. The generative and decision routes use the same server-owned projector context. A decision row must fit the slot context. The scheduler copies the hidden rows at option endings and the final decision position into request-local storage as each logical batch finishes. Releasing the slot clears those rows. Apple Metal, CUDA, Vulkan and ROCm need hardware validation. Local integration checks invoke the real route handlers and scheduler. The transport-level checks require a listener-capable host.
+**Current limits.** The decision port accepts text and can insert the shared Gemma image, audio and video input spans after the D1A state delimiter. The generative and decision routes use the same server-owned projector context. A decision row must fit the slot context. The scheduler copies the hidden rows at option endings and the final decision position into request-local storage as each logical batch finishes. Releasing the slot clears those rows. The host CUDA tests exercised the RTX 4070 Laptop GPU. Metal and ROCm still require suitable hardware. The loopback HTTP tests exercise the native server listener, routes and scheduler in the same process.
 
 ## Measured CPU allocations
+
+The host RTX 4070 Laptop GPU subsequently passed all 108 native cases at five backbone precisions and served both APIs over loopback. The Q8_0 and BF16 native argmaxes agreed with the D1A CUDA reference on all 108 inputs. The CUDA backend places decoder weights and the LoRA on the GPU and keeps host allocations for embeddings. The pointer graph reads selected hidden states on the CPU. Results, including lower-precision disagreements, are in the workspace benchmark directories.
 
 On the Ryzen 7 7735HS, the Q4_K_M Linux build reported 2,195,564,684 bytes of host model buffers and 1,121,845,248 bytes of CPU repack buffers. The active decision bundle added 96,632,832 bytes of LoRA buffers and a 3,149,616-byte pointer arena. That is 3.01% of the backbone allocation. Sharing the backbone reduces the sum of those weight allocations by 49.26% relative to two independent native loads, calculated as `1 - (B + D) / (2B + D)`, with B the backbone allocation and D the decision allocation.
 
@@ -21,6 +23,14 @@ Linux can share file-backed pages across two independent processes. The peak sam
 ## Separate contexts on one model
 
 The CPU probe attached a second chat context directly to the same model pointer. On one 82-token decision row, all 35 residual-layer dumps and the final normalized readout rows were byte-identical between the one-context and two-context probes. Chat logits in the isolated context retained their original digest after the decision. Each 256-token context reported 4,718,592 bytes of context memory and 143,663,104 bytes of compute buffers with the trace settings. The model buffers describe the same shared allocation in both reports. The production scheduler uses one context to avoid the second set of context and compute buffers.
+
+## ADR 2 · Reuse the upstream scheduler and adapt the decision readout
+
+The pinned system-one fork has its own `tools/system-one` CLI, batch tool and diffusion runner. It also exposes `/v1/systemone` in its HTTP server. Its readouts include letter distributions, masked slots and a causal pointer. Its packing and tokenizer depend on the checkpoint. For some templates the reference tokenizer processes segments individually. The fork's causal pointer keeps option keys across microbatches until the final query arrives. Its converter can fold calibration into the weights.
+
+The selected upstream release already parses typed questions, schedules related sequences and formats option distributions. The hybrid uses these implementations. The D1A port adds its own delimiter tokenization, conditional LoRA, final-normalized hidden rows, affine Q/K pointer and checkpoint temperature. It retains marked rows even when a question crosses batch boundaries. This keeps the D1A calibration and the original chat graph independent. The Gemma graph already schedules the per-layer token lookup in host memory. Replacing the scheduler or importing the fork's diffusion graph would add code outside this causal checkpoint's execution path.
+
+These choices can be checked in the fork snapshots at `tools/system-one/{README.md,system-one.cpp}` and `tools/server/server.cpp`, and in the upstream `tools/server/server-decision.cpp` and `src/models/gemma4.cpp`. The codebase and model revision identifiers are listed in the workspace source manifest.
 
 ## ADR 3 · Share the Gemma projector
 
