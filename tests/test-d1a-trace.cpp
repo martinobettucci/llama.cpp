@@ -132,7 +132,7 @@ int main(int argc, char ** argv) {
     const auto * query = options.back();
     options.pop_back();
     const auto scores = decision.d1a->score(query, options);
-    const auto questions = decision.parse_questions(fixture.at("request"));
+    const auto questions = decision.parse_questions(fixture.at("request"), false);
     auto answer = decision.format_answer(questions.front(), {scores});
     std::filesystem::create_directories(output);
     for (const auto & tensor : trace.tensors) {

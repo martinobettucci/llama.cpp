@@ -26,7 +26,7 @@ int main(int argc, char ** argv) {
     while (std::getline(cases, line)) {
         const auto example = json::parse(line);
         const auto & body = example.at("request");
-        const auto questions = decision.parse_questions(body);
+        const auto questions = decision.parse_questions(body, false);
         std::vector<raw_buffer> files;
         const auto state = decision.prepare_state(decision.parse_state(body, files));
         for (const auto & q : questions) {
