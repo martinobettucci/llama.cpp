@@ -37,3 +37,11 @@ These choices can be checked in the fork snapshots at `tools/system-one/{README.
 The original D1A media implementation puts projected media between the learned state delimiter and the state text. The server builds that prefix from the two original token IDs and the existing mtmd input chunks. The option and pointer positions include the length of the media span. Text-only requests continue through the original tokenization path. The F16 projector adds a 985,654,080-byte distribution file and uses the upstream Gemma vision and audio encoders.
 
 On the Q4_K_M CPU build, two uniformly colored images, two synthetic spoken color names and two single-color videos yielded the expected choice and zero output tokens. The image requests also covered two equivalent input forms and one grouped yes/no question. All three runs retained the 602 tracked backbone tensor allocations and reproduced the initial text chat logit digest. These fixtures exercise data flow and isolation. Media quality on natural scenes and conversational audio requires a separate evaluation.
+
+## ADR 4 · Schedule decision prefills during streaming generation
+
+On two slots with different adapter settings, a running decoder previously claimed every batch until its stream ended. A Q8_0 loopback test on the RTX 4070 Laptop measured 2.412 s for a one-question decision submitted after the first content from a 192-token completion. The generation slot had been released by the time the decision returned.
+
+When a D1A prefill has a slot and the preceding batch used another mode, the scheduler gives the decision a batch. On the following turn an active decoder can advance again. Each batch keeps one compatible adapter configuration. Admission still requires an available slot.
+
+On the same RTX, the decision returned in 36.4 ms while the same stream task was active. Its probability matched the isolated control, it generated zero tokens, and the complete stream text matched the isolated deterministic completion. Reproduce this check with `scripts/dual-mode/check-http.py --stream-concurrency` and its model and output arguments.

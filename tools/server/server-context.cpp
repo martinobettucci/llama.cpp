@@ -1064,6 +1064,7 @@ public:
     }
 
     server_decision_context decision;
+    bool last_batch_was_d1a = false;
 
     server_queue    queue_tasks;
     server_response queue_results;
@@ -3666,7 +3667,8 @@ private:
                 slot_batched->lora[alora_disabled_id].scale = alora_scale;
             }
 
-            if (decision.d1a && slot_batched->task->type == SERVER_TASK_TYPE_DECISION) {
+            last_batch_was_d1a = decision.d1a && slot_batched->task->type == SERVER_TASK_TYPE_DECISION;
+            if (last_batch_was_d1a) {
                 llama_set_embeddings_only(ctx_tgt);
             } else {
                 llama_set_embeddings(ctx_tgt, slot_batched->need_embd());
@@ -3882,9 +3884,17 @@ private:
         std::vector<server_slot *> generating;
         std::vector<server_slot *> drafting;
 
+        // A generating slot otherwise claims every batch until EOS. Give a ready
+        // D1A prefill a turn between decode steps, keeping adapter groups separate.
+        const bool decision_turn = decision.d1a && !last_batch_was_d1a &&
+            std::any_of(slots.begin(), slots.end(), [](const server_slot & slot) {
+                return (slot.state == SLOT_STATE_STARTED || slot.state == SLOT_STATE_PROCESSING_PROMPT) &&
+                    slot.task->type == SERVER_TASK_TYPE_DECISION;
+            });
+
         // determine which slots are generating and drafting
         iterate(slots, [&](server_slot & slot) {
-            if (slot.state != SLOT_STATE_GENERATING || slot.task->type == SERVER_TASK_TYPE_TTS || slot.task->type == SERVER_TASK_TYPE_REALTIME) {
+            if (decision_turn || slot.state != SLOT_STATE_GENERATING || slot.task->type == SERVER_TASK_TYPE_TTS || slot.task->type == SERVER_TASK_TYPE_REALTIME) {
                 return;
             }
 
@@ -4031,6 +4041,9 @@ private:
                 }
 
                 if (!slot.is_processing() || slot.task->type == SERVER_TASK_TYPE_TTS || slot.task->type == SERVER_TASK_TYPE_REALTIME) {
+                    return;
+                }
+                if (decision_turn && slot.task->type != SERVER_TASK_TYPE_DECISION) {
                     return;
                 }
 

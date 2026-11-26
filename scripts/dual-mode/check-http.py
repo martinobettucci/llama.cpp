@@ -25,6 +25,51 @@ def counters(base):
             for name, value in [pair] if name in keys}
 
 
+def check_stream_overlap(base, request):
+    prompt = {"model": "gemma", "prompt": "Count from 1 to 500, one number per line.\n1\n2\n",
+              "max_tokens": 192, "temperature": 0, "seed": 42, "ignore_eos": True, "cache_prompt": False}
+    control = call(base, "/v1/completions", prompt)["choices"][0]["text"]
+    decision = {"state": request["state"], "questions": {"remboursement": request["questions"]["remboursement"]}}
+    expected = call(base, "/v1/systemone", decision)["answers"]["remboursement"]["noul"]
+    req = Request(base + "/v1/completions", data=json.dumps(dict(prompt, stream=True)).encode(),
+                  headers={"Content-Type": "application/json"})
+    fragments = []
+    overlap = None
+    done = False
+    with urlopen(req, timeout=60) as response:
+        for line in response:
+            if not line.startswith(b"data:"):
+                continue
+            data = line[5:].strip()
+            if data == b"[DONE]":
+                done = True
+                break
+            fragment = json.loads(data)["choices"][0]["text"]
+            fragments.append(fragment)
+            if overlap is not None or not fragment:
+                continue
+            active = [s for s in call(base, "/slots") if s["is_processing"]]
+            if len(active) != 1:
+                raise ValueError("expected a single active generation at the first stream fragment")
+            slot = active[0]
+            start = time.monotonic()
+            actual = call(base, "/v1/systemone", decision)
+            elapsed = time.monotonic() - start
+            after = next(s for s in call(base, "/slots") if s["id"] == slot["id"])
+            if not after["is_processing"] or after["id_task"] != slot["id_task"]:
+                raise ValueError(f"decision finished after the generation slot was released ({elapsed:.3f}s)")
+            probability = actual["answers"]["remboursement"]["noul"]
+            if abs(probability - expected) > 0.001 or actual["usage"]["output_tokens"] != 0:
+                raise ValueError("decision during streaming differs from the isolated control")
+            overlap = dict(stream_task=slot["id_task"], slot=slot["id"], decision_seconds=elapsed,
+                           tokens_before=slot["next_token"][0]["n_decoded"],
+                           tokens_after=after["next_token"][0]["n_decoded"],
+                           noul=probability, control_noul=expected, decision_output_tokens=0)
+    if overlap is None or not done or "".join(fragments) != control:
+        raise ValueError("stream did not finish with the isolated control's text")
+    return overlap
+
+
 def check(base, request, use_sdk):
     models = call(base, "/v1/models")
     if "gemma" not in [row["id"] for row in models["data"]]:
@@ -71,6 +116,7 @@ def main():
     parser.add_argument("bundle", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--d1a-sdk", action="store_true", help="also check the original D1A Python client on PYTHONPATH")
+    parser.add_argument("--stream-concurrency", action="store_true", help="check progress of decisions during generation")
     args = parser.parse_args()
     args.output.mkdir()
     with socket.socket() as sock:
@@ -83,6 +129,8 @@ def main():
            "--port", str(port), "--metrics", "--device", "CUDA0", "-ngl", "99", "-c", "2048", "-np", "2",
            "-b", "256", "-ub", "128", "-t", "2", "--threads-batch", "2", "--jinja", "--reasoning", "off"]
     request = Path(__file__).resolve().parents[2] / "examples/dual-mode/request.json"
+    if args.stream_concurrency:
+        cmd.append("--slots")
     with (args.output / "server.log").open("w") as log:
         server = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -98,7 +146,10 @@ def main():
                 time.sleep(0.2)
             else:
                 raise TimeoutError("server readiness")
-            result = check(base, json.loads(request.read_text()), args.d1a_sdk)
+            payload = json.loads(request.read_text())
+            result = check(base, payload, args.d1a_sdk)
+            if args.stream_concurrency:
+                result["stream_overlap"] = check_stream_overlap(base, payload)
             if server.poll() is not None:
                 raise RuntimeError("server exited during checks")
         finally:
