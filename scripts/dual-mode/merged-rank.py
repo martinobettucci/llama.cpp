@@ -13,8 +13,14 @@ RANKS = (16, 48, 64)
 
 
 def projections(keys):
-    return {k for k in keys if k.startswith("model.language_model.layers.") and
-            k.endswith(".weight") and k.split(".")[-2] in TARGETS}
+    names = {}
+    for key in keys:
+        name = key.removeprefix("model.language_model.")
+        if name.startswith("layers.") and name.endswith(".weight") and name.split(".")[-2] in TARGETS:
+            if name in names:
+                raise ValueError(f"ambiguous decoder projection {name}")
+            names[name] = key
+    return names
 
 
 def measure(delta):
@@ -33,7 +39,7 @@ def measure(delta):
     return norm, residual
 
 
-def compare(base, merged):
+def compare(base, merged, allow_missing):
     device = torch.cuda.get_device_name()
     torch.manual_seed(42)
     torch.set_float32_matmul_precision("highest")
@@ -41,11 +47,14 @@ def compare(base, merged):
     totals = {r: 0.0 for r in RANKS}
     energy = 0.0
     with safe_open(base, framework="pt") as a, safe_open(merged, framework="pt") as b:
-        names = projections(a.keys())
-        if not names or names != projections(b.keys()):
+        original = projections(a.keys())
+        candidate = projections(b.keys())
+        missing = sorted(original.keys() - candidate.keys())
+        if not candidate or candidate.keys() - original.keys() or (missing and not allow_missing):
             raise ValueError("decoder projection inventories differ")
-        for name in sorted(names):
-            x, y = a.get_tensor(name), b.get_tensor(name)
+        for key in sorted(candidate):
+            name = original[key]
+            x, y = a.get_tensor(name), b.get_tensor(candidate[key])
             if x.shape != y.shape or x.dtype != torch.bfloat16 or y.dtype != x.dtype:
                 raise ValueError(f"incompatible BF16 projections for {name}")
             delta = y.to("cuda", torch.float32) - x.to("cuda", torch.float32)
@@ -60,7 +69,7 @@ def compare(base, merged):
                 method="randomized SVD up to 80 directions, four power iterations, FP32",
                 peak_cuda_bytes=torch.cuda.max_memory_allocated(),
                 relative_residual={r: math.sqrt(v / energy) if energy else 0.0 for r, v in totals.items()},
-                projections=rows)
+                missing_projections=[original[k] for k in missing], projections=rows)
 
 
 if __name__ == "__main__":
@@ -68,10 +77,12 @@ if __name__ == "__main__":
     parser.add_argument("base", type=Path)
     parser.add_argument("merged", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--allow-missing", action="store_true",
+                        help="measure the intersection and list omitted reference projections")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("select a new output file")
-    result = compare(args.base, args.merged)
+    result = compare(args.base, args.merged, args.allow_missing)
     with args.output.open("x") as stream:
         json.dump(result, stream, indent=2, allow_nan=False)
         stream.write("\n")
