@@ -91,3 +91,20 @@ The native scheduler test accepts `--bench-chat 12` or `--stress 8` before model
 The F32 adapter and head can stay fixed while the backbone varies. Use `prepare.py --quant` for the BF16, Q8_0, Q6_K, Q5_K_M and Q4_K_M distributions. To isolate the per-layer embedding table, `replace-ple.py models/gemma models/ple-bf16` copies the verified Q4_K_M source and substitutes that single tensor from the verified BF16 source. It verifies every output tensor and writes the derived hash and its two parent hashes to a local configuration. Pass that configuration explicitly when benchmarking the mixed model.
 
 `package.py WORKSPACE NEW_DIRECTORY` creates a local release directory with the three verified GGUF files, decision configuration, source archive, attribution and SHA-256 sums. The source archive uses a clean committed fork and includes build instructions. The source lock and detailed evidence are listed in the workspace README.
+
+## Prepare the original runtime and suites from a fresh workspace
+
+Run these commands from the workspace containing the unpacked fork in `engine/`. The first command downloads the full BF16 Google training revision and four pinned Git checkouts into new directories. The BF16 safetensors file is 10,246,621,918 bytes. Git, Python with huggingface_hub, and uv are required for this workflow. `prepare.py` also supplies the original D1A adapter and F32 head weights. The immutable model and dataset source revisions are recorded in `scripts/dual-mode/reference-sources.json`.
+
+```sh
+python engine/scripts/dual-mode/fetch-reference.py .
+python engine/scripts/dual-mode/prepare.py models --quant Q4_K_M
+uv sync --project reference/d1a --frozen
+mkdir -p benchmarks
+python engine/scripts/dual-mode/make-cases.py reference benchmarks/cases.jsonl
+reference/d1a/.venv/bin/python engine/scripts/dual-mode/reference.py \
+  models/gemma models/d1a benchmarks/cases.jsonl --device cpu --trace benchmarks/original-trace \
+  >benchmarks/original.jsonl
+```
+
+On a CUDA-enabled PyTorch installation, pass `--device cuda` to require the NVIDIA GPU for the original runtime. Each result row records the selected device.

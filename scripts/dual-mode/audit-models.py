@@ -82,6 +82,19 @@ def metrics(base, candidate, spectrum):
                   identical_parameters=identical, frobenius=math.sqrt(dd),
                   relative_error=math.sqrt(dd/aa) if aa else None,
                   cosine=float(ab/math.sqrt(aa*bb)) if aa and bb else None)
+    if dd and not nonfinite_pairs and len(base["shape"]) == 2:
+        m, n = base["shape"]
+        rows = np.linspace(0, m - 1, min(64, m), dtype=np.int64)
+        cols = np.linspace(0, n - 1, min(64, n), dtype=np.int64)
+        indices = rows[:, None] * n + cols[None, :]
+        sample = values(x[indices], base["dtype"]).astype(np.float64) - values(y[indices], candidate["dtype"])
+        singular = np.linalg.svd(sample, compute_uv=False)
+        tolerance = float(max(sample.shape) * np.finfo(np.float64).eps * singular[0])
+        result["sampled_submatrix"] = dict(shape=list(sample.shape), numerical_rank=int(np.sum(singular > tolerance)),
+                                           absolute_rank_tolerance=tolerance, singular_values=singular.tolist())
+        # A submatrix cannot have larger singular values than its parent.
+        # Its tail energy bounds the minimum full-matrix residual from below.
+        result["rank16_min_residual_frobenius"] = float(np.linalg.norm(singular[16:]))
     if spectrum and dd and not nonfinite_pairs and len(base["shape"]) == 2:
         if base["parameters"] > 16_000_000:
             result["spectrum_status"] = "above exact SVD budget of 16 million matrix elements"
