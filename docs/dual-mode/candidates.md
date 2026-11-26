@@ -48,6 +48,7 @@ The original D1A, Chon and Strands runtimes and the published Jevling readout re
 | Runtime | JevBench original (72) | Kev sample (24) | Strands generated sample (12) | Total (108) |
 |---|---:|---:|---:|---:|
 | D1A IT | 68 | 20 | 8 | 96 |
+| D1A pretrained, original training backbone | 57 | 17 | 2 | 76 |
 | Chon | 68 | 16 | 10 | 94 |
 | Jevling BF16 | 68 | 15 | 7 | 90 |
 | Strands v1 | 68 | 16 | 11 | 95 |
@@ -95,7 +96,7 @@ Jevling's projection differences admit a closer approximation than Jeff's. An ap
 
 The Google pretrained checkpoint at `433813a669639fd7eaa83155828e9000ed357d53` has the same 2,011 tensor shapes as the Google IT training snapshot. Of these, 1,486 tensors matched byte for byte and 525 changed. Exact matches account for only 949,141,890 bytes (9.26% of the model). Both embedding tables changed. Their relative Frobenius differences with IT were 0.6387 for token embeddings and 0.3530 for per-layer embeddings. The measured files and per-tensor statistics are in `audit/differentials/google-pretrained-it.json`.
 
-The pretrained D1A and sungwon1110 Gev training metadata name Google pretrained revision `d29ff6b45f081a49ee2733a859c9c9c2d95d1a6f`. Their 16-rank adapters have the same target dimensions as D1A IT. The two D1A F32 pointer heads also have matching shapes, but all four tensors differ. Each specialization needs evaluation on its trained backbone. The production bundle pins the IT checkpoint and its separately trained head. [Pretrained D1A provenance](https://huggingface.co/JohnP1/d1a-e2b) · [Gev training provenance](https://huggingface.co/sungwon1110/gemma4-e2b-gev)
+The pretrained D1A and sungwon1110 Gev training metadata name Google pretrained revision `d29ff6b45f081a49ee2733a859c9c9c2d95d1a6f`. Their 16-rank adapters have the same target dimensions as D1A IT. The two D1A F32 pointer heads also have matching shapes, but all four tensors differ. The official training-revision manifest and the later pretrained snapshot name the same verified model SHA-256, `76dc84a5a805a2c8b91e9ccc00b8dbf8f4a99bf0d56ab25832f6e6addd4f7f57`. The pretrained D1A replay used its own training revision for the configuration, tokenizer and weights. The RTX held 4,610,982,400 parameter bytes during both D1A reference runs. Their measured results are in the table above. The production bundle pins the IT checkpoint and its separately trained head. [Pretrained D1A provenance](https://huggingface.co/JohnP1/d1a-e2b) · [Gev training provenance](https://huggingface.co/sungwon1110/gemma4-e2b-gev)
 
 ## Other scoring paths
 
@@ -108,3 +109,6 @@ On the RTX with the unmerged Chon adapter, the first text decoder layer ran twic
 **Gev.** The fingerprint-verified sungwon1110 head contains four F32 tensors (786,944 parameters, 3,147,776 payload bytes). The publisher describes separate causal question rows continuing a cached state and reports its own FP32 cached-versus-training comparison. The onatm variant publishes a pointer and a fitted temperature of 1.6245. Its private serving implementation limits independent reproduction. [sungwon1110 checkpoint](https://huggingface.co/sungwon1110/gemma4-e2b-gev) · [onatm checkpoint](https://huggingface.co/onatm/gev-e2b)
 
 **OptiQ Decision.** The pinned configuration specifies affine, 4-bit MLX quantization with groups of 64 and per-module overrides. Its rank-16 adapter uses scale 1.0. The joint head uses hidden width 1,536, internal width 512, two routing layers, four layers and eight heads. Three fitted temperatures are stored alongside the head. A GGML port would need to match the packed weight groups, the head and the calibration against the original reader. The model card describes training on the benchmark's own train split. [OptiQ snapshot and configurations](https://huggingface.co/mlx-community/gemma-4-e2b-it-OptiQ-4bit-decision/tree/e833529ae8ad5a276221fb3011b6372d86f258bf)
+
+
+The original OptiQ MLX base snapshot at `977e9a6008a8e59c1e979a1307087767eafeb6b9` shares the complete text and media weight files with OptiQ Decision by published SHA-256, verified against the local decision payload. The model configuration, tokenizer and quantization metadata match too. Relative to this packed MLX base, specialization adds 96,632,832 bytes of adapters and 57,797,640 bytes of head tensors, or 2.95% of the original weight payload. Relative to Google BF16, only 951,831,238 bytes can be shared exactly and 292 tensors have different packed shapes. The checkpoint's own quantization metadata reports 5.258 achieved bits per weight. The precise scope and two base revisions are recorded in `audit/differentials/optiq-mlx-base.json` and `optiq-it.json`.
