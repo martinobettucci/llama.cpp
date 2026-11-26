@@ -122,3 +122,11 @@ python engine/scripts/dual-mode/metrics.py benchmarks/cases.jsonl strands-v2.jso
 ```
 
 Strands v2 reports one output token per typed answer in its usage record. The comparator preserves this convention. D1A and Chon in the configurations above require zero reported output tokens.
+
+## Shared image, audio and video input
+
+Fetch the optional F16 Gemma projector with `prepare.py models --mmproj` and add `--mmproj models/gemma/mmproj-F16.gguf` to the server command. The supplied decision configuration records its SHA-256. The text-only deployment loads the backbone, adapter and head alone. For a distributable package containing the projector, invoke `package.py WORKSPACE NEW_DIRECTORY --mmproj`.
+
+The original D1A media form uses `POST /v1/systemone/media` with one `media` object. Its `type` field accepts `image`, `audio` or `video`, and `data` holds the base64-encoded file. The optional `state` can add a text caption. The regular decision route also accepts this form and its existing `images` array of data URLs. Video decoding uses the upstream mtmd video support and FFmpeg.
+
+The small image cases are in `tests/dual-mode-image-cases.jsonl`. Create reproducible spoken-word and video inputs using `python scripts/dual-mode/make-media-cases.py clip-cases.jsonl` with an FFmpeg build that includes Flite. Use the native evaluator's `--cases` argument with either file and the same model, adapter, head and projector. The CPU smoke used two slots, 4096 context tokens, batch and microbatch sizes of 512, and `--no-mmproj-offload`.

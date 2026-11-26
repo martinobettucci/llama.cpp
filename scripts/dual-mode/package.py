@@ -22,7 +22,7 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def assemble(workspace, stage, quant):
+def assemble(workspace, stage, quant, with_mmproj):
     if git("status", "--porcelain", "--untracked-files=normal"):
         raise ValueError("commit the intended fork source before packaging")
     subprocess.run(["git", "-C", ENGINE, "merge-base", "--is-ancestor", UPSTREAM, "HEAD"], check=True)
@@ -31,8 +31,14 @@ def assemble(workspace, stage, quant):
     base = workspace / "models/gemma" / f"gemma-4-E2B-it-{quant}.gguf"
     decision = workspace / "models/d1a"
     base_sha = next(s for s, n in spec["backbone_sha256"].items() if n == base.name)
-    for src, expected in ((base, base_sha), (decision / "adapter-f32.gguf", spec["adapter_sha256"]),
-                          (decision / "head-f32.gguf", spec["head_sha256"])):
+    artifacts = [(base, base_sha), (decision / "adapter-f32.gguf", spec["adapter_sha256"]),
+                 (decision / "head-f32.gguf", spec["head_sha256"])]
+    media_note = ""
+    if with_mmproj:
+        for sha, name in spec["projector_sha256"].items():
+            artifacts.append((base.parent / name, sha))
+        media_note = "For image input, add `--mmproj mmproj-F16.gguf` to the server command. Both routes share this Gemma projector."
+    for src, expected in artifacts:
         target = stage / src.name
         shutil.copyfile(src, target)
         if digest(target) != expected:
@@ -63,7 +69,7 @@ This distribution pairs Google's Gemma 4 E2B-it for chat with John Soliva's D1A 
 
 ## Build and run
 
-Download the three GGUF files, the decision configuration and the source archive into one directory. On Linux with CMake and a C++17 compiler, run the following commands there.
+Download the backbone, adapter and head GGUF files, the decision configuration and the source archive into one directory. On Linux with CMake and a C++17 compiler, run the following commands there.
 
 ```sh
 tar -xzf inference-source.tar.gz
@@ -72,6 +78,8 @@ engine/build-dual/bin/llama-server -m {base.name} --alias gemma \\
   --decision-adapter adapter-f32.gguf --decision-head head-f32.gguf \\
   --decision-config decision-config.json -c 8192 -np 2 -b 256 -ub 128
 ```
+
+{media_note}
 
 Send chat requests to `/v1/chat/completions`. The decision example uses the state and three typed questions in the source distribution.
 
@@ -100,6 +108,7 @@ if __name__ == "__main__":
     parser.add_argument("workspace", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--quant", default="Q4_K_M", choices=["Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0", "BF16"])
+    parser.add_argument("--mmproj", action="store_true", help="include the pinned F16 Gemma projector")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
@@ -107,5 +116,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         stage = Path(temporary) / "payload"
         stage.mkdir()
-        assemble(args.workspace.resolve(), stage, args.quant)
+        assemble(args.workspace.resolve(), stage, args.quant, args.mmproj)
         os.rename(stage, output)

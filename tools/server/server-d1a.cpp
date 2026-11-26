@@ -44,7 +44,7 @@ std::string file_digest(const std::string & path) {
 }
 
 void server_d1a_check_bundle(const std::string & config, const std::string & backbone,
-                             const std::string & adapter, const std::string & head) {
+                             const std::string & adapter, const std::string & head, const std::string & projector) {
     std::ifstream stream(config, std::ios::binary | std::ios::ate);
     if (!stream || stream.tellg() > 1024 * 1024) {
         throw std::runtime_error("missing or oversized decision config");
@@ -60,6 +60,12 @@ void server_d1a_check_bundle(const std::string & config, const std::string & bac
     const auto & allowed = spec.at("backbone_sha256");
     if (!allowed.is_object() || !allowed.contains(file_digest(backbone))) {
         throw std::runtime_error("backbone SHA-256 is absent from the decision bundle");
+    }
+    if (!projector.empty() && spec.contains("projector_sha256")) {
+        const auto & projectors = spec.at("projector_sha256");
+        if (!projectors.is_object() || !projectors.contains(file_digest(projector))) {
+            throw std::runtime_error("projector SHA-256 is absent from the decision bundle");
+        }
     }
 }
 

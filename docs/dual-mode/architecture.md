@@ -10,7 +10,7 @@
 
 **Compatibility.** The decision bundle records SHA-256 digests for each accepted backbone, adapter and head, and the training revision. The server verifies the bundle before loading the hybrid model. It checks the Gemma architecture, layer count, embedding width, five delimiter spellings, readout type, matrix shapes and temperature. Callers should select a trusted config alongside the weights. A local config is a compatibility declaration, not a signature from the publisher.
 
-**Current limits.** The decision port covers text. The stock LLM routes retain their upstream multimodal loading path. A decision row must fit the slot context. The scheduler copies the hidden rows at option endings and the final decision position into request-local storage as each logical batch finishes. Releasing the slot clears those rows. Apple Metal, CUDA, Vulkan and ROCm need hardware validation. Local integration checks invoke the real route handlers and scheduler. The transport-level checks require a listener-capable host.
+**Current limits.** The decision port accepts text and can insert the shared Gemma image, audio and video input spans after the D1A state delimiter. The generative and decision routes use the same server-owned projector context. A decision row must fit the slot context. The scheduler copies the hidden rows at option endings and the final decision position into request-local storage as each logical batch finishes. Releasing the slot clears those rows. Apple Metal, CUDA, Vulkan and ROCm need hardware validation. Local integration checks invoke the real route handlers and scheduler. The transport-level checks require a listener-capable host.
 
 ## Measured CPU allocations
 
@@ -21,3 +21,9 @@ Linux can share file-backed pages across two independent processes. The peak sam
 ## Separate contexts on one model
 
 The CPU probe attached a second chat context directly to the same model pointer. On one 82-token decision row, all 35 residual-layer dumps and the final normalized readout rows were byte-identical between the one-context and two-context probes. Chat logits in the isolated context retained their original digest after the decision. Each 256-token context reported 4,718,592 bytes of context memory and 143,663,104 bytes of compute buffers with the trace settings. The model buffers describe the same shared allocation in both reports. The production scheduler uses one context to avoid the second set of context and compute buffers.
+
+## ADR 3 · Share the Gemma projector
+
+The original D1A media implementation puts projected media between the learned state delimiter and the state text. The server builds that prefix from the two original token IDs and the existing mtmd input chunks. The option and pointer positions include the length of the media span. Text-only requests continue through the original tokenization path. The F16 projector adds a 985,654,080-byte distribution file and uses the upstream Gemma vision and audio encoders.
+
+On the Q4_K_M CPU build, two uniformly colored images, two synthetic spoken color names and two single-color videos yielded the expected choice and zero output tokens. The image requests also covered two equivalent input forms and one grouped yes/no question. All three runs retained the 602 tracked backbone tensor allocations and reproduced the initial text chat logit digest. These fixtures exercise data flow and isolation. Media quality on natural scenes and conversational audio requires a separate evaluation.
