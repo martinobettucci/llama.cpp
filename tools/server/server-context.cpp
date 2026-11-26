@@ -1246,7 +1246,7 @@ private:
             const std::filesystem::path dir = std::filesystem::path(params.decision_head).parent_path();
             try {
                 server_d1a_check_bundle(params.decision_config.empty() ? (dir / "decision-config.json").string() : params.decision_config,
-                        params.model.path, params.decision_adapter, params.decision_head);
+                        params.model.path, params.decision_adapter, params.decision_head, params.mmproj.path);
             } catch (const std::exception & e) {
                 SRV_ERR("failed to verify decision bundle: %s\n", e.what());
                 return false;
@@ -6600,7 +6600,14 @@ void server_routes::init_routes() {
             return res;
         }
 
-        const json body = json::parse(req.body);
+        json body = json::parse(req.body);
+        if (string_ends_with(req.path, "/systemone/media") && (!decision.d1a || !body.contains("media"))) {
+            res->error(format_error_response("This route requires D1A and a media field", ERROR_TYPE_INVALID_REQUEST));
+            return res;
+        }
+        if (decision.d1a && body.contains("media") && !body.contains("state")) {
+            body["state"] = nullptr;
+        }
         const auto questions = decision.parse_questions(body, meta->has_inp_audio);
         const size_t set_size = decision.set_size(questions);
 

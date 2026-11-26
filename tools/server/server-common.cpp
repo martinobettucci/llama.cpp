@@ -687,20 +687,12 @@ void server_tokens::push_back_placeholder(const mtmd_input_chunk * chunk) {
     }
 }
 
-void server_tokens::push_back(server_tokens & tokens) {
-    size_t start_idx = size();
-    for (size_t i = 0; i < tokens.size(); i++) {
-        push_back(tokens[i]);
-    }
-    if (tokens.has_mtmd) {
-        // Assert if we are copying MTMD chunks to a server_tokens that does not have mtmd.
-        // We could also just check, but this will prevent silently dropping MTMD data.
-        GGML_ASSERT(has_mtmd);
-        for (auto it = tokens.map_idx_to_media.begin(); it != tokens.map_idx_to_media.end(); ) {
-            auto * chunk = tokens.map_idx_to_media[it->first].get();
-            mtmd::input_chunk_ptr new_chunk(mtmd_input_chunk_copy(chunk));
-            map_idx_to_media[start_idx + it->first] = std::move(new_chunk);
-        }
+void server_tokens::push_back(const server_tokens & other) {
+    GGML_ASSERT(this != &other && (!other.has_mtmd || has_mtmd));
+    const size_t start_idx = size();
+    insert(other.tokens);
+    for (const auto & item : other.map_idx_to_media) {
+        map_idx_to_media[start_idx + item.first].reset(mtmd_input_chunk_copy(item.second.get()));
     }
 }
 
@@ -1149,7 +1141,8 @@ server_tokens process_mtmd_prompt(
         const std::string & prompt,
         const std::vector<raw_buffer> & files,
         const mtmd_helper_init_opt & init_opt,
-        bool is_placeholder) {
+        bool is_placeholder,
+        bool add_special) {
     // these will be freed upon going out of scope
     mtmd::bitmaps bitmaps;
     std::vector<mtmd_helper::video_ptr> videos;
@@ -1169,7 +1162,7 @@ server_tokens process_mtmd_prompt(
     mtmd_input_text inp_txt = {
         prompt.data(),
         prompt.size(),
-        /* add_special */   true,
+        /* add_special */   add_special,
         /* parse_special */ true,
     };
     mtmd::input_chunks chunks(mtmd_input_chunks_init());

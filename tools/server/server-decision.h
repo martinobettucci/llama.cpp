@@ -70,6 +70,7 @@ struct server_decision_context {
 
     // true if the prompt of the model has a place for images
     bool can_use_images() const {
+        if (d1a) { return true; }
         switch (type) {
             case COMMON_DECISION_TYPE_OPENJEV:
             case COMMON_DECISION_TYPE_CLEF:

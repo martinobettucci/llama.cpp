@@ -6,7 +6,8 @@
 #include <vector>
 
 void server_d1a_check_bundle(const std::string & config, const std::string & backbone,
-                             const std::string & adapter, const std::string & head);
+                             const std::string & adapter, const std::string & head,
+                             const std::string & projector = {});
 
 // D1A E2B-it v0.6, F32 pointer readout from post-final-norm hidden states.
 struct server_d1a_head {

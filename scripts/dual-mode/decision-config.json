@@ -71,5 +71,8 @@
   "limits": {
     "max_options": 255,
     "max_row": "slot context"
+  },
+  "projector_sha256": {
+    "140be8d7849741f88c50757d529b84373ee8e27052cc2236855b537f4a8215fa": "mmproj-F16.gguf"
   }
 }

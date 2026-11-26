@@ -451,6 +451,18 @@ static void decision_load_audio(const json & data, std::vector<raw_buffer> & fil
 }
 
 json server_decision_context::parse_state(const json & body, std::vector<raw_buffer> & files) const {
+    if (d1a && body.contains("media")) {
+        const auto & media = body.at("media");
+        if (!media.is_object() || !media.contains("type") || !media.at("type").is_string() ||
+                !media.contains("data") || !media.at("data").is_string() || media.at("data") == "") {
+            throw std::invalid_argument("media requires a type and base64 data");
+        }
+        const auto kind = media.at("type").get<std::string>();
+        if (kind != "image" && kind != "audio" && kind != "video") {
+            throw std::invalid_argument("unknown D1A media type");
+        }
+        decision_load_image("data:" + kind + "/octet-stream;base64," + media.at("data").get<std::string>(), files);
+    }
     if (type == COMMON_DECISION_TYPE_MINICPM_OCR_JEV && !body.at("state").is_string()) {
         throw std::invalid_argument("\"state\" must be the OCR text");
     }
@@ -1272,7 +1284,32 @@ void server_decision_context::fill_task(
         }
         task.decision.pointer = ids.size();
         ids.push_back(d1a_delimiters[4]);
-        task.tokens = server_tokens(ids, false);
+        if (files.empty()) {
+            task.tokens = server_tokens(ids, false);
+            return;
+        }
+
+        // D1A places Gemma's media span immediately after BOS and <state>.
+        // Use the learned delimiter ID directly, as in the text-only encoding.
+        std::string prefix;
+        for (size_t i = 0; i < files.size(); ++i) {
+            prefix += get_media_marker();
+        }
+        auto media = process_mtmd_prompt(mctx, prefix, files, init_opt, false, false);
+        if (media.empty() || media.pos_next() != static_cast<llama_pos>(media.size())) {
+            throw std::invalid_argument("unexpected Gemma 4 D1A media token layout");
+        }
+        server_tokens tokens({ids[0], ids[1]}, true);
+        tokens.push_back(media);
+        const int32_t added = media.size();
+        for (auto & marker : task.decision.markers) {
+            marker += added;
+        }
+        task.decision.pointer += added;
+        for (size_t i = 2; i < ids.size(); ++i) {
+            tokens.push_back(ids[i]);
+        }
+        task.tokens = std::move(tokens);
         return;
     }
     // each question has its own prompt, with the spans that the head reads
