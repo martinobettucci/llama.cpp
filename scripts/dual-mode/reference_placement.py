@@ -12,7 +12,7 @@ def parameter_placement(model, device):
     return placement
 
 
-def place_on_cuda_with_host_ple(model):
+def place_on_cuda_with_host_ple(model, *, move=None):
     matches = [(name, module) for name, module in model.named_modules()
                if name.endswith(".embed_tokens_per_layer") and isinstance(module, torch.nn.Embedding)]
     if len(matches) != 1:
@@ -23,7 +23,7 @@ def place_on_cuda_with_host_ple(model):
         raise ValueError("load the reference model on CPU before placing it")
     parent.embed_tokens_per_layer = None
     try:
-        model.to("cuda")
+        (move or model.to)("cuda")
     finally:
         parent.embed_tokens_per_layer = table
     table.register_forward_pre_hook(lambda module, inputs: (inputs[0].cpu(),))

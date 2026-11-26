@@ -29,6 +29,14 @@ def load(args):
         def evaluate(request):
             answers, usage = model.predict(request["state"], request["questions"])
             return {"answers": answers, "usage": usage}
+    elif args.runtime == "jeff":
+        from jeff_reference import load_jeff
+
+        torso, evaluate = load_jeff(args.checkpoint, args.device, args.cpu_ple)
+    elif args.runtime == "classone":
+        from classone_reference import load_classone
+
+        torso, evaluate = load_classone(args.checkpoint, args.device, args.cpu_ple)
     elif args.runtime == "jevling":
         from jevling_reference import load_jevling
 
@@ -76,7 +84,7 @@ def load(args):
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("runtime", choices=["chon", "strands-v1", "strands-v2", "jevling"])
+parser.add_argument("runtime", choices=["chon", "strands-v1", "strands-v2", "jevling", "classone", "jeff"])
 parser.add_argument("checkpoint", type=Path)
 parser.add_argument("cases", type=Path)
 parser.add_argument("--backbone", type=Path)

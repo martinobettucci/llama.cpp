@@ -31,6 +31,11 @@ def distribution(row):
         p = {"yes": answer["noul"], "no": 1 - answer["noul"]}
     else:
         p = answer["probabilities"]
+        if row.get("runtime") == "classone" and answer["type"] == "score":
+            # The published ClassOne response numbers ordinal levels starting at one.
+            if set(p) != {str(i) for i in range(1, len(p) + 1)}:
+                raise ValueError("unexpected ClassOne rubric levels")
+            p = {str(int(key) - 1): value for key, value in p.items()}
     # The Strands API rounds each public probability to four decimal places.
     # Normalize those rounded values for distribution metrics after checking the rounding bound.
     total = sum(p.values())
