@@ -13,6 +13,7 @@ add_library(${TARGET} STATIC
     server-queue.h
     server-common.cpp
     server-common.h
+    server-d1a.cpp
     server-decision.cpp
     server-decision.h
     server-context.cpp
@@ -76,3 +77,7 @@ install(TARGETS ${TARGET} RUNTIME)
 
 target_link_libraries(${TARGET} PRIVATE llama-server-impl)
 target_compile_features(${TARGET} PRIVATE cxx_std_17)
+
+# Run the real scheduler and HTTP request handlers without opening a listener.
+add_executable(test-dual-mode EXCLUDE_FROM_ALL ../../tests/test-dual-mode.cpp)
+target_link_libraries(test-dual-mode PRIVATE server-context vendor::hash)

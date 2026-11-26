@@ -210,6 +210,28 @@ void server_decision_context::init(const llama_model * model) {
     SRV_INF("decision model type: %s\n", type_name.c_str());
 }
 
+void server_decision_context::init_d1a(const llama_model * model, const std::string & path) {
+    if (decision_meta_str(model, "general.architecture") != "gemma4" || llama_model_n_embd(model) != 1536 ||
+        llama_model_n_layer(model) != 35 || type != COMMON_DECISION_TYPE_NONE) {
+        throw std::runtime_error("D1A requires a generative Gemma 4 E2B backbone");
+    }
+    vocab = llama_model_get_vocab(model);
+    for (int i = 0; i < 5; ++i) {
+        const std::string spelling = "<unused" + std::to_string(i) + ">";
+        llama_token id = 0;
+        while (id < llama_vocab_n_tokens(vocab) && spelling != llama_vocab_get_text(vocab, id)) {
+            ++id;
+        }
+        if (id == llama_vocab_n_tokens(vocab)) {
+            throw std::runtime_error("missing D1A delimiter " + spelling);
+        }
+        d1a_delimiters.push_back(id);
+    }
+    d1a = std::make_unique<server_d1a_head>(path);
+    n_options_max = 255;
+    temperatures = {{"choice", d1a->temperature}, {"score", d1a->temperature}, {"noul", d1a->temperature}};
+}
+
 void server_decision_context::init_quoted_spellings(uint32_t attrs, size_t min_size) {
     for (llama_token id = 0; id < llama_vocab_n_tokens(vocab); id++) {
         if (llama_vocab_get_attr(vocab, id) & attrs) {
@@ -314,7 +336,8 @@ std::vector<server_decision_question> server_decision_context::parse_questions(c
             if (is_h2o && (!criteria.is_array() || criteria.empty())) {
                 throw err("\"criteria\" must be a non-empty array");
             }
-            if (!is_h2o && (!criteria.is_array() || criteria.size() < 2 || criteria.size() > 10)) {
+            if (d1a && (!criteria.is_array() || criteria.empty())) { throw err("score requires a non-empty array"); }
+            if (!d1a && !is_h2o && (!criteria.is_array() || criteria.size() < 2 || criteria.size() > 10)) {
                 throw err("\"criteria\" must be an array of 2 to 10 levels");
             }
             for (size_t i = 0; i < criteria.size(); i++) {
@@ -1196,6 +1219,37 @@ void server_decision_context::fill_task(
         mtmd_context * mctx,
         const mtmd_helper_init_opt & init_opt,
         server_task & task) const {
+    if (d1a) {
+        llama_tokens ids = {llama_vocab_bos(vocab), d1a_delimiters[0]};
+        auto append = [&](const std::string & text) {
+            auto pieces = common_tokenize(vocab, text, false, false);
+            for (const auto id : pieces) {
+                if (std::find(d1a_delimiters.begin(), d1a_delimiters.end(), id) != d1a_delimiters.end()) {
+                    throw std::invalid_argument("input encodes a reserved decision delimiter");
+                }
+            }
+            ids.insert(ids.end(), pieces.begin(), pieces.end());
+        };
+        append(decision_kev_text(state));
+        ids.push_back(d1a_delimiters[1]);
+        append(decision_kev_text(question.instructions));
+        for (const auto & option : question.options) {
+            std::string label = option.key;
+            if (question.type == SERVER_DECISION_QUESTION_NOUL) {
+                label = label == "true" ? "yes" : "no";
+            }
+            const std::string desc = decision_kev_text(option.description);
+            ids.push_back(d1a_delimiters[2]);
+            append(question.type == SERVER_DECISION_QUESTION_SCORE ? desc :
+                   desc.empty() ? label : label + ": " + desc);
+            task.decision.markers.push_back(ids.size());
+            ids.push_back(d1a_delimiters[3]);
+        }
+        task.decision.pointer = ids.size();
+        ids.push_back(d1a_delimiters[4]);
+        task.tokens = server_tokens(ids, false);
+        return;
+    }
     // each question has its own prompt, with the spans that the head reads
     if (type == COMMON_DECISION_TYPE_VLLM_DECISION2) {
         fill_task_joint(state, { question }, files, mctx, init_opt, task);
