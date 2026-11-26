@@ -20,7 +20,7 @@ def summarize(directory):
     runs = read(directory / "chat/runs.json")
     mixed = next(r for r in stress if "completed_mixed_requests" in r)
     precisions = {}
-    for quant in ("BF16", "Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M"):
+    for quant in ("BF16", "Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M", "Q4_WSP"):
         suites = read(directory / quant / "metrics.json")
         precisions[quant] = {
             name: dict(cases=s["n"], outside_boundary_cases=s["outside_boundary_n"],
@@ -49,7 +49,23 @@ def summarize(directory):
                   reference_logits=len(runs) == 4 and len({r["fingerprint"] for r in runs}) == 1,
                   warm_trials=generation["hybrid"]["n"] == generation["upstream"]["n"] == 24,
                   encoding_parity=read(directory / "encoding.json")["matching_causal_rows"] == 124)
-    return dict(q8_acceptance=checks, precision_by_suite=precisions, q8_backbone_buffer_bytes=base_bytes,
+    # The default backbone must work in both modes. Its agreement with D1A is reported, not gated.
+    wsp_stress = [json.loads(s) for s in (directory / "Q4_WSP-stress.jsonl").read_text().splitlines()]
+    wsp_buffers = next(r["backend_memory"] for r in wsp_stress if r.get("phase") == "after_load")
+    wsp_mixed = next(r for r in wsp_stress if "completed_mixed_requests" in r)
+    wsp_http = read(directory / "Q4_WSP-http/results.json")
+    wsp_suites = read(directory / "Q4_WSP" / "metrics.json")
+    default_checks = dict(
+        q4_wsp_cases={name: s["n"] for name, s in wsp_suites.items()} == {"jevbench-original": 72, "kev-v7-test": 24, "strands-v18-generated": 12}
+        and all(s["output_tokens"] == 0 for s in wsp_suites.values()),
+        q4_wsp_gpu_weights=any(r["backend"] == "CUDA0" and r["model_bytes"] > 0 for r in wsp_buffers),
+        q4_wsp_stable_weight_addresses=next(r["stable_tensor_allocations"] for r in wsp_stress if "stable_tensor_allocations" in r) > 0,
+        q4_wsp_mixed_requests=wsp_mixed["completed_mixed_requests"] == 16 and wsp_mixed["cancelled_streams"] == 1,
+        q4_wsp_http_decision_tokens=wsp_http["decision_generated_tokens"] == 0,
+        q4_wsp_streaming_overlap=wsp_http["stream_overlap"]["decision_output_tokens"] == 0)
+    return dict(q8_acceptance=checks, default_backbone="Q4_WSP", default_acceptance=default_checks,
+                q4_wsp_backbone_buffer_bytes=sum(row["model_bytes"] for row in wsp_buffers),
+                precision_by_suite=precisions, q8_backbone_buffer_bytes=base_bytes,
                 q8_decision_buffer_bytes=extra, q8_stable_tensor_allocations=allocations,
                 q8_modeled_equal_backbone_weight_saving_fraction=saving, bf16_sampled_memory_bytes=memory,
                 q8_median_decode_change_percent=throughput)
@@ -60,4 +76,4 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     report = summarize(parser.parse_args().directory)
     print(json.dumps(report, indent=2))
-    raise SystemExit(0 if all(report["q8_acceptance"].values()) else 1)
+    raise SystemExit(0 if all(report["q8_acceptance"].values()) and all(report["default_acceptance"].values()) else 1)

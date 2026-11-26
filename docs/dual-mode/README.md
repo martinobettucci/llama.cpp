@@ -12,13 +12,18 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements/requirements-convert_hf_to_gguf.txt
 python scripts/dual-mode/prepare.py ./models --quant Q4_K_M
+python scripts/dual-mode/prepare.py ./models --quant BF16
+python scripts/dual-mode/refit-q4.py models/gemma/gemma-4-E2B-it-Q4_K_M.gguf models/gemma/gemma-4-E2B-it-BF16.gguf \
+  models/gemma/gemma-Q4_K_M-refit.gguf models/gemma/refit.json
 ```
+
+The default backbone is Q4 WSP, `gemma-Q4_K_M-refit.gguf`. `refit-q4.py` refits one gain per Q4_K block of the stock Q4_K_M file against BF16 and keeps every integer code, so the file size stays the same. The expected SHA-256 is `56099e16ea6e6f98355711ffd65277336e33eb2d7242d0d3727a3ac3091038a9`, as listed in `decision-config.json`. The BF16 file is needed only to make the refit. The stock `gemma-4-E2B-it-Q4_K_M.gguf` and `gemma-4-E2B-it-Q8_0.gguf` work with the same adapter, head and configuration. Q8_0 is the numerical parity reference.
 
 ## Start and call the server
 
 ```sh
 build-dual/bin/llama-server \
-  -m models/gemma/gemma-4-E2B-it-Q4_K_M.gguf --alias gemma \
+  -m models/gemma/gemma-Q4_K_M-refit.gguf --alias gemma \
   --decision-adapter models/d1a/adapter-f32.gguf \
   --decision-head models/d1a/head-f32.gguf \
   --decision-config models/d1a/decision-config.json \
@@ -46,11 +51,11 @@ The protocol represents score criteria as an ordered JSON array. Results use zer
 
 ## Resident server and parallel HTTP replay
 
-The Q8 launcher starts one loopback server on port 8080. It keeps the two modes loaded across idle periods with `--sleep-idle-seconds -1`. Its text load-test settings allocate 64 slots with 512 context tokens per slot. Choose the context size for your prompts and available VRAM. End the process to release the GPU.
+The launcher starts one loopback server on port 8080 with the Q4 WSP backbone of the bundle directory, `gemma-Q4_K_M-refit.gguf`. Set `DUAL_MODE_MODEL` to select the stock Q4_K_M or Q8_0 file. It keeps the two modes loaded across idle periods with `--sleep-idle-seconds -1`. Its text load-test settings allocate 64 slots with 512 context tokens per slot. Choose the context size for your prompts and available VRAM. End the process to release the GPU.
 
 ```sh
-scripts/dual-mode/serve-resident.sh build-dual/bin/llama-server /path/to/release-q8-cuda-final
-python3 scripts/dual-mode/resident-load.py build-dual/bin/llama-server /path/to/release-q8-cuda-final /path/to/new-results
+scripts/dual-mode/serve-resident.sh build-dual/bin/llama-server /path/to/bundle
+python3 scripts/dual-mode/resident-load.py build-dual/bin/llama-server /path/to/bundle /path/to/new-results
 ```
 
 Run the commands separately. The second starts and stops its own server on a free port and needs NVIDIA's `nvidia-smi`. Each of 24 cells has four synchronized waves by default. Clients establish independent HTTP connections before sending their requests together. Load levels are 2, 4, 8, 16, 32 and 64, with 25%, 50%, 75% or 100% chat. At two clients the quarter fractions are exact across successive waves. The two short chat prompts stream 32 tokens. The two decision fixtures use a single yes/no question with an isolated reference probability. The benchmark records raw requests, client-observed time to first content, completion latency, successful requests per second of burst time, active slots from the server log, and GPU memory per server PID between bursts. This measures short bursts on a warm text server. To repeat with Gemma's large per-layer token embedding table explicitly assigned to CUDA, pass `--gpu-ple` to the benchmark, or append `-ot '^per_layer_token_embd\.weight$=CUDA0'` to the server launcher.
@@ -101,7 +106,7 @@ The native scheduler test accepts `--bench-chat 12` or `--stress 8` before model
 
 The F32 adapter and head can stay fixed while the backbone varies. Use `prepare.py --quant` for the BF16, Q8_0, Q6_K, Q5_K_M and Q4_K_M distributions. To reproduce the tested mixed model, run `replace-ple.py models/gemma models/ple-google-bf16 --safetensors models/gemma/model.safetensors`. This copies the verified Q4_K_M source and substitutes its per-layer table with the original BF16 tensor from the Google training checkpoint. It verifies every output tensor and writes the derived hash and its two parent hashes to a local configuration. Pass that configuration explicitly when benchmarking the mixed model.
 
-`package.py WORKSPACE NEW_DIRECTORY` creates a local release directory with the three verified GGUF files, decision configuration, source archive, attribution and SHA-256 sums. The source archive uses a clean committed fork and includes build instructions. The source lock and detailed evidence are listed in the workspace README.
+`package.py WORKSPACE NEW_DIRECTORY` creates a local release directory with the Q4 WSP backbone by default. Select another default with `--quant`, and add alternatives with `--also Q4_K_M Q8_0`; this gives the layout of the published distribution. The directory holds the verified GGUF files, decision configuration, source archive, attribution and SHA-256 sums. The source archive uses a clean committed fork and includes build instructions. The source lock and detailed evidence are listed in the workspace README.
 
 ## Prepare the original runtime and suites from a fresh workspace
 
@@ -182,6 +187,6 @@ Run `check-http.py SERVER MODEL BUNDLE NEW_DIRECTORY --d1a-sdk --stream-concurre
 
 ## Weights and measured concurrency
 
-The [model distribution on Hugging Face](https://huggingface.co/P2Enjoy/gemma-4-E2B-it-D1A-GGUF) pairs the Gemma backbone with the D1A adapter and pointer head. The Q8 resident launcher accepts the bundle directory. To select another backbone, set `DUAL_MODE_MODEL` and `DUAL_MODE_CONFIG` to the GGUF and its matching fingerprint configuration.
+The [model distribution on Hugging Face](https://huggingface.co/P2Enjoy/gemma-4-E2B-it-D1A-GGUF) pairs the Gemma backbone with the D1A adapter and pointer head. The resident launcher accepts the bundle directory and starts its Q4 WSP backbone. To select another backbone, set `DUAL_MODE_MODEL`. Set `DUAL_MODE_CONFIG` only for a backbone that `decision-config.json` does not list.
 
 The [Q8 benchmark](resident-q8.md) and [edited Q4 benchmark](resident-q4.md) cover 2 through 64 simultaneous clients with both embedding placements. [Q4 editing and quality results](q4-weight-edit.md) describe the fixed-size weight edit and its comparison to the original Q4.

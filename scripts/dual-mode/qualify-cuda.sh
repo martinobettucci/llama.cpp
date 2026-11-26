@@ -11,10 +11,12 @@ mkdir "$out"
 root=$PWD
 py="$root/.venv/bin/python"
 scripts=engine/scripts/dual-mode
-bin=build-cuda-ada/bin
-baseline=build-baseline-cuda/build/bin/test-dual-mode
+bin=${DUAL_MODE_BIN:-build-cuda-ada/bin}
+baseline_dir=${DUAL_MODE_BASELINE:-build-baseline-cuda}
+baseline=$baseline_dir/build/bin/test-dual-mode
 bundle=models/d1a
 q8=models/gemma/gemma-4-E2B-it-Q8_0.gguf
+wsp=models/gemma/gemma-Q4_K_M-refit.gguf
 bf16=models/gemma/gemma-4-E2B-it-BF16.gguf
 export HF_HUB_OFFLINE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
 export LD_LIBRARY_PATH="$root/tools-local/cuda-12.4/lib"
@@ -33,8 +35,10 @@ case_digest=$("$py" -c 'import json,sys; print(json.load(open(sys.argv[1]))["cas
 printf '%s  %s\n' "$case_digest" "$cases" | run sha256sum --check
 run "$py" "$scripts/reference.py" models/gemma "$bundle" "$cases" --device cuda --cpu-ple \
     --trace "$out/reference-trace" --output "$ref"
-for quant in BF16 Q8_0 Q6_K Q5_K_M Q4_K_M; do
-    run "$py" "$scripts/evaluate.py" "$bin/test-dual-mode" "models/gemma/gemma-4-E2B-it-$quant.gguf" \
+for quant in BF16 Q8_0 Q6_K Q5_K_M Q4_K_M Q4_WSP; do
+    model="models/gemma/gemma-4-E2B-it-$quant.gguf"
+    if [[ $quant == Q4_WSP ]]; then model=$wsp; fi
+    run "$py" "$scripts/evaluate.py" "$bin/test-dual-mode" "$model" \
         "$bundle" "$cases" "$out/$quant" --device CUDA0 --threads 2 --reference "$ref"
 done
 run "$py" "$scripts/evaluate.py" "$bin/test-dual-mode" models/ple-google-bf16/gemma-4-E2B-it-Q4_K_M-ple-BF16.gguf \
@@ -55,10 +59,17 @@ run "$py" "$scripts/compare-trace.py" "$out/native-trace" "$bundle" --reference 
 
 run env PYTHONPATH="$root/reference/d1a/clients/python" "$py" "$scripts/check-http.py" \
     "$bin/llama-server" "$q8" "$bundle" "$out/http" --d1a-sdk --stream-concurrency --llm-only
-run "$bin/test-dual-mode" --stress 8 -m "$q8" --decision-adapter "$bundle/adapter-f32.gguf" \
-    --decision-head "$bundle/head-f32.gguf" --decision-config "$bundle/decision-config.json" \
-    -c 2048 -np 2 -b 256 -ub 128 -t 2 --threads-batch 2 --device CUDA0 -ngl 99 --jinja --reasoning off \
-    > "$out/stress.jsonl"
+# Q8 is the parity reference; Q4 WSP is the default backbone of the distribution.
+run env PYTHONPATH="$root/reference/d1a/clients/python" "$py" "$scripts/check-http.py" \
+    "$bin/llama-server" "$wsp" "$bundle" "$out/Q4_WSP-http" --d1a-sdk --stream-concurrency --llm-only
+for model in "$q8" "$wsp"; do
+    stress="$out/stress.jsonl"
+    if [[ $model == "$wsp" ]]; then stress="$out/Q4_WSP-stress.jsonl"; fi
+    run "$bin/test-dual-mode" --stress 8 -m "$model" --decision-adapter "$bundle/adapter-f32.gguf" \
+        --decision-head "$bundle/head-f32.gguf" --decision-config "$bundle/decision-config.json" \
+        -c 2048 -np 2 -b 256 -ub 128 -t 2 --threads-batch 2 --device CUDA0 -ngl 99 --jinja --reasoning off \
+        > "$stress"
+done
 run "$py" "$scripts/make-media-cases.py" "$out/clips.jsonl"
 for suite in images clips; do
     media="$out/clips.jsonl"
@@ -68,7 +79,7 @@ for suite in images clips; do
 done
 
 # The pristine binary on this host uses the separately installed GGML from the pinned source.
-export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$root/build-baseline-cuda/ggml/lib"
+export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$root/$baseline_dir/ggml/lib"
 run "$py" "$scripts/compare-generative.py" "$baseline" "$bin/test-dual-mode" "$q8" "$bundle" "$out/chat"
 for scenario in A B C D E F; do
     run "$py" "$scripts/memory-matrix.py" "$baseline" "$bin/test-dual-mode" models "$cases" "$out/memory" \

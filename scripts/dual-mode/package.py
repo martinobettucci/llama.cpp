@@ -11,7 +11,20 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
-UPSTREAM = "2d8a32502909ca065c41c4cf5f2fb1c427c047fc"
+UPSTREAM = "9fa7a33cbbba2400eeb773a475038bc49e4dbe16"
+QUANTS = ["Q4_WSP", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0", "BF16"]
+
+
+def backbone_name(quant):
+    # Q4_WSP: Q4_K_M with block scales refitted to BF16 by refit-q4.py
+    return "gemma-Q4_K_M-refit.gguf" if quant == "Q4_WSP" else f"gemma-4-E2B-it-{quant}.gguf"
+
+
+def backbone_note(quant):
+    if quant == "Q4_WSP":
+        return ("a copy of Unsloth's Q4_K_M conversion of Google's backbone whose Q4_K block scales were refitted "
+                "to the BF16 weights by `engine/scripts/dual-mode/refit-q4.py`, with integer codes and file size unchanged")
+    return f"Unsloth's {quant} conversion of Google's backbone"
 
 
 def git(*args):
@@ -26,8 +39,8 @@ def digest(path):
 def add_qualification(directory, stage, quant, backbone_sha):
     run = json.loads((directory / quant / "run.json").read_text())
     report = json.loads((directory / "summary.json").read_text())
-    if quant != "Q8_0" or run["backbone_sha256"] != backbone_sha:
-        raise ValueError("the RTX qualification must match the Q8_0 distribution")
+    if run["backbone_sha256"] != backbone_sha:
+        raise ValueError(f"the RTX qualification must match the {quant} distribution")
     if not (directory / "finished").is_file():
         raise ValueError("incomplete or failed RTX qualification")
     calculated = subprocess.check_output([sys.executable, HERE / "qualification-results.py", directory])
@@ -37,10 +50,10 @@ def add_qualification(directory, stage, quant, backbone_sha):
     if case_digest != json.loads((HERE / "reference-sources.json").read_text())["cases_sha256"]:
         raise ValueError("qualification used a different benchmark corpus")
     for source, target in (("summary.json", "qualification.json"),
-                           ("Q8_0/metrics.json", "decision-metrics.json"), ("chat/metrics.json", "chat-metrics.json")):
+                           (f"{quant}/metrics.json", "decision-metrics.json"), ("chat/metrics.json", "chat-metrics.json")):
         shutil.copyfile(directory / source, stage / target)
     return ("## NVIDIA validation\n\n"
-            f"The native Q8_0 evaluation used {run['device']}. Recreate the 108 public requests with "
+            f"The native {quant} evaluation used {run['device']}. Recreate the 108 public requests with "
             "`engine/scripts/dual-mode/make-cases.py` from the revisions in `reference-sources.json` "
             f"in the same scripts directory. The SHA-256 of the JSONL input is `{case_digest}`. "
             "The per-suite results and warm generation timings are in "
@@ -48,17 +61,22 @@ def add_qualification(directory, stage, quant, backbone_sha):
             "precision comparisons, measured host and device memory and numerical acceptance checks.")
 
 
-def assemble(workspace, stage, quant, with_mmproj, qualification=None):
+def assemble(workspace, stage, quant, with_mmproj, qualification=None, also=()):
     if git("status", "--porcelain", "--untracked-files=normal"):
         raise ValueError("commit the intended fork source before packaging")
     subprocess.run(["git", "-C", ENGINE, "merge-base", "--is-ancestor", UPSTREAM, "HEAD"], check=True)
     spec_path = HERE / "decision-config.json"
     spec = json.loads(spec_path.read_text())
-    base = workspace / "models/gemma" / f"gemma-4-E2B-it-{quant}.gguf"
+    sha_of = {n: s for s, n in spec["backbone_sha256"].items()}
+    base = workspace / "models/gemma" / backbone_name(quant)
     decision = workspace / "models/d1a"
-    base_sha = next(s for s, n in spec["backbone_sha256"].items() if n == base.name)
+    base_sha = sha_of[base.name]
     artifacts = [(base, base_sha), (decision / "adapter-f32.gguf", spec["adapter_sha256"]),
                  (decision / "head-f32.gguf", spec["head_sha256"])]
+    alternatives = [q for q in dict.fromkeys(also) if q != quant]
+    for alt in alternatives:
+        name = backbone_name(alt)
+        artifacts.append((base.parent / name, sha_of[name]))
     media_note = ""
     if with_mmproj:
         for sha, name in spec["projector_sha256"].items():
@@ -71,6 +89,12 @@ def assemble(workspace, stage, quant, with_mmproj, qualification=None):
             raise ValueError(f"invalid release weight: {src.name}")
     shutil.copyfile(spec_path, stage / spec_path.name)
     validation = add_qualification(qualification, stage, quant, base_sha) if qualification else ""
+    variants = ""
+    if alternatives:
+        rows = "".join(f"| {q} | `{backbone_name(q)}` |\n" for q in alternatives)
+        variants = ("The same adapter, head and `decision-config.json` also accept these backbones. "
+                    "Pass the file name to `-m` in place of the default.\n\n"
+                    f"| Variant | Backbone for `-m` |\n|---|---|\n| **{quant} (default)** | `{base.name}` |\n{rows}")
     commit = git("rev-parse", "HEAD")
     subprocess.run(["git", "-C", ENGINE, "archive", "--format=tar.gz", "--prefix=engine/",
                     "-o", stage / "inference-source.tar.gz", commit], check=True)
@@ -110,6 +134,7 @@ engine/build-dual/bin/llama-server -m {base.name} --alias gemma --host 127.0.0.1
 
 {media_note}
 
+{variants}
 For a CPU build, use `engine/scripts/dual-mode/build.sh` and start the server with `-ngl 0` in place of the CUDA device and offload flags.
 
 Send chat requests to `/v1/chat/completions`. The decision example uses the state and three typed questions in the source distribution.
@@ -122,7 +147,7 @@ curl -sS -H 'Content-Type: application/json' --data-binary @engine/examples/dual
 
 ## Credits and versions
 
-The backbone and D1A weight files carry Apache 2.0 licenses. This package uses Unsloth's {quant} conversion of Google's backbone and converts the original D1A adapter and head to F32 GGUF. The inference engine derives from llama.cpp and carries its MIT license and bundled third-party notices. The source archive includes the architecture, test instructions and limitations in `engine/docs/dual-mode`.
+The backbone and D1A weight files carry Apache 2.0 licenses. The default backbone is {backbone_note(quant)}. The package converts the original D1A adapter and head to F32 GGUF. The inference engine derives from llama.cpp and carries its MIT license and bundled third-party notices. The source archive includes the architecture, test instructions and limitations in `engine/docs/dual-mode`.
 
 | Component | Revision |
 |---|---|
@@ -140,9 +165,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--quant", default="Q4_K_M", choices=["Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0", "BF16"])
+    parser.add_argument("--quant", default="Q4_WSP", choices=QUANTS, help="default backbone of the bundle")
+    parser.add_argument("--also", nargs="*", default=[], choices=QUANTS, help="alternative backbones to include")
     parser.add_argument("--mmproj", action="store_true", help="include the pinned F16 Gemma projector")
-    parser.add_argument("--qualification", type=Path, help="attach a completed Q8_0 NVIDIA qualification")
+    parser.add_argument("--qualification", type=Path, help="attach a completed NVIDIA qualification of the default backbone")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
@@ -150,5 +176,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         stage = Path(temporary) / "payload"
         stage.mkdir()
-        assemble(args.workspace.resolve(), stage, args.quant, args.mmproj, args.qualification)
+        assemble(args.workspace.resolve(), stage, args.quant, args.mmproj, args.qualification, args.also)
         os.rename(stage, output)
