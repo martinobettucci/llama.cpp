@@ -94,7 +94,7 @@ The F32 adapter and head can stay fixed while the backbone varies. Use `prepare.
 
 ## Prepare the original runtime and suites from a fresh workspace
 
-Run these commands from the workspace containing the unpacked fork in `engine/`. The first command downloads the full BF16 Google training revision and four pinned Git checkouts into new directories. The BF16 safetensors file is 10,246,621,918 bytes. Git, Python with huggingface_hub, and uv are required for this workflow. `prepare.py` also supplies the original D1A adapter and F32 head weights. The immutable model and dataset source revisions are recorded in `scripts/dual-mode/reference-sources.json`.
+Run these commands from the workspace containing the unpacked fork in `engine/`. The first command downloads the full BF16 Google training revision and five pinned Git checkouts into new directories. The BF16 safetensors file is 10,246,621,918 bytes. Git, Python with huggingface_hub, and uv are required for this workflow. `prepare.py` also supplies the original D1A adapter and F32 head weights. The immutable model and dataset source revisions are recorded in `scripts/dual-mode/reference-sources.json`.
 
 ```sh
 python engine/scripts/dual-mode/fetch-reference.py .
@@ -108,3 +108,17 @@ reference/d1a/.venv/bin/python engine/scripts/dual-mode/reference.py \
 ```
 
 On a CUDA-enabled PyTorch installation, pass `--device cuda` to require the NVIDIA GPU for the original runtime. Each result row records the selected device.
+
+## Compare candidate runtimes
+
+Use the same case file for every candidate and keep the original output record. Set `PYTHONPATH` to include `reference/chon` and `reference/strands-decider/src` in a PyTorch environment with their pinned dependencies. The Chon invocation uses its rank-64 adapter, the IT training backbone and its published calibration. Its optional reasoning generation is disabled. The Strands v2 invocation uses its own merged checkpoint and dedicated readout, with a full forward pass per question.
+
+```sh
+python engine/scripts/dual-mode/candidate-reference.py chon models/chon benchmarks/cases.jsonl \
+  --backbone models/gemma --device cpu >chon.jsonl
+python engine/scripts/dual-mode/candidate-reference.py strands-v2 \
+  models/audit/StrandsAgents--strands-decider-E2B-gemma4-v2-2611 benchmarks/cases.jsonl --device cpu >strands-v2.jsonl
+python engine/scripts/dual-mode/metrics.py benchmarks/cases.jsonl strands-v2.jsonl --reference d1a-original.jsonl
+```
+
+Strands v2 reports one output token per typed answer in its usage record. The comparator preserves this convention. D1A and Chon in the configurations above require zero reported output tokens.

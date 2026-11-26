@@ -15,6 +15,10 @@
     "kev": {
       "repo": "jaredpalmer/kev",
       "commit": "556167b5b151152cb4101629e25d883e9ead5094"
+    },
+    "chon": {
+      "repo": "xoai/chon",
+      "commit": "455e7b95853364a575253f8d960c9b04b51fe050"
     }
   },
   "hf_reference": {
