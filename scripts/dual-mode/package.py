@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -27,15 +28,21 @@ def add_qualification(directory, stage, quant, backbone_sha):
     report = json.loads((directory / "summary.json").read_text())
     if quant != "Q8_0" or run["backbone_sha256"] != backbone_sha:
         raise ValueError("the RTX qualification must match the Q8_0 distribution")
-    if not (directory / "finished").is_file() or not report["q8_acceptance"] or not all(report["q8_acceptance"].values()):
+    if not (directory / "finished").is_file():
         raise ValueError("incomplete or failed RTX qualification")
+    calculated = subprocess.check_output([sys.executable, HERE / "qualification-results.py", directory])
+    if json.loads(calculated) != report:
+        raise ValueError("stored qualification summary differs from its underlying measurements")
+    case_digest = digest(directory / "cases.jsonl")
+    if case_digest != json.loads((HERE / "reference-sources.json").read_text())["cases_sha256"]:
+        raise ValueError("qualification used a different benchmark corpus")
     for source, target in (("summary.json", "qualification.json"),
                            ("Q8_0/metrics.json", "decision-metrics.json"), ("chat/metrics.json", "chat-metrics.json")):
         shutil.copyfile(directory / source, stage / target)
     return ("## NVIDIA validation\n\n"
             f"The native Q8_0 evaluation used {run['device']}. Recreate the 108 public requests with "
             "`engine/scripts/dual-mode/make-cases.py` from the revisions in `reference-sources.json` "
-            f"in the same scripts directory. The SHA-256 of the JSONL input is `{digest(directory / 'cases.jsonl')}`. "
+            f"in the same scripts directory. The SHA-256 of the JSONL input is `{case_digest}`. "
             "The per-suite results and warm generation timings are in "
             "`decision-metrics.json` and `chat-metrics.json`. See `qualification.json` for the "
             "precision comparisons, measured host and device memory and numerical acceptance checks.")

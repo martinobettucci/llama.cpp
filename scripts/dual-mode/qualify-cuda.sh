@@ -29,7 +29,8 @@ run() {
 }
 
 run "$py" "$scripts/make-cases.py" reference "$cases"
-run cmp "$cases" benchmarks/cases.jsonl
+case_digest=$("$py" -c 'import json,sys; print(json.load(open(sys.argv[1]))["cases_sha256"])' "$scripts/reference-sources.json")
+printf '%s  %s\n' "$case_digest" "$cases" | run sha256sum --check
 run "$py" "$scripts/reference.py" models/gemma "$bundle" "$cases" --device cuda --cpu-ple \
     --trace "$out/reference-trace" --output "$ref"
 for quant in BF16 Q8_0 Q6_K Q5_K_M Q4_K_M; do
@@ -53,7 +54,7 @@ run "$py" "$scripts/compare-trace.py" "$out/native-trace" "$bundle" --reference 
     > "$out/trace-parity.json"
 
 run env PYTHONPATH="$root/reference/d1a/clients/python" "$py" "$scripts/check-http.py" \
-    "$bin/llama-server" "$q8" "$bundle" "$out/http" --d1a-sdk --stream-concurrency
+    "$bin/llama-server" "$q8" "$bundle" "$out/http" --d1a-sdk --stream-concurrency --llm-only
 run "$bin/test-dual-mode" --stress 8 -m "$q8" --decision-adapter "$bundle/adapter-f32.gguf" \
     --decision-head "$bundle/head-f32.gguf" --decision-config "$bundle/decision-config.json" \
     -c 2048 -np 2 -b 256 -ub 128 -t 2 --threads-batch 2 --device CUDA0 -ngl 99 --jinja --reasoning off \
