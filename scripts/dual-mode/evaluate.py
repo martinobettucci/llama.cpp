@@ -26,6 +26,8 @@ def evaluate(args, output):
     batch, ubatch = ("512", "512") if args.mmproj else ("256", "128")
     if args.mmproj:
         extra.extend(["--mmproj", args.mmproj])
+    for lora in args.lora:
+        extra.extend(["--lora", lora])
     cmd = [binary, "--cases", args.cases, "-m", args.backbone, "--decision-adapter", args.decision / "adapter-f32.gguf",
            "--decision-head", args.decision / "head-f32.gguf", "--decision-config", args.config or args.decision / "decision-config.json",
            "-c", "8192", "-np", "2", "-b", batch, "-ub", ubatch, "-t", str(args.threads),
@@ -63,6 +65,8 @@ if __name__ == "__main__":
     parser.add_argument("--config", type=Path)
     parser.add_argument("--mmproj", type=Path, help="shared Gemma projector for media evaluation")
     parser.add_argument("--threads", type=int, default=6)
+    parser.add_argument("--lora", type=Path, action="append", default=[],
+                        help="additional adapter for chat requests; decisions run the D1A adapter alone")
     parser.add_argument("--device", required=True, help="CPU or an identifier from the binary's --list-devices output")
     args = parser.parse_args()
     if args.output.exists() or args.threads < 1:

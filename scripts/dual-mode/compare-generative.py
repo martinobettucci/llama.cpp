@@ -12,12 +12,14 @@ parser.add_argument("hybrid", type=Path)
 parser.add_argument("backbone", type=Path)
 parser.add_argument("bundle", type=Path)
 parser.add_argument("output", type=Path)
+parser.add_argument("--lora", type=Path, action="append", default=[], help="chat adapter loaded by both binaries")
 args = parser.parse_args()
 args.output.mkdir()
 bundle = ["--decision-adapter", args.bundle / "adapter-f32.gguf", "--decision-head", args.bundle / "head-f32.gguf",
           "--decision-config", args.bundle / "decision-config.json"]
 common = ["--bench-chat", "12", "-m", args.backbone, "-c", "2048", "-np", "2", "-b", "256", "-ub", "128",
-          "-t", "2", "--threads-batch", "2", "--device", "CUDA0", "-ngl", "99", "--no-warmup", "--jinja", "--reasoning", "off"]
+          "-t", "2", "--threads-batch", "2", "--device", "CUDA0", "-ngl", "99", "--no-warmup", "--jinja", "--reasoning", "off",
+          *[x for lora in args.lora for x in ("--lora", lora)]]
 files = {"upstream": [], "hybrid": []}
 records = []
 for iteration, name in enumerate(["upstream", "hybrid", "hybrid", "upstream"], start=1):
