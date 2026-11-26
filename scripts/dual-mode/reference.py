@@ -17,6 +17,8 @@ parser.add_argument("checkpoint", type=Path)
 parser.add_argument("cases", type=Path)
 parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto")
 parser.add_argument("--trace", type=Path, help="save first case decoder residuals at readout positions")
+parser.add_argument("--cpu-ple", action="store_true", help="keep the large per-layer embedding lookup on CPU for small CUDA cards")
+parser.add_argument("--output", type=Path, help="write JSONL to a new file instead of stdout")
 args = parser.parse_args()
 device = args.device
 if device == "auto":
@@ -37,7 +39,16 @@ print(f"Reference inference device: {device_name}", file=sys.stderr)
 ck = Checkpoint(str(args.checkpoint.resolve()))
 ck.meta.base = str(args.backbone.resolve())
 ck.meta.base_revision = None
-tok, model = ck.load(device, LoadOptions(merge=False, backend="torch"))
+if args.cpu_ple and device != "cuda":
+    parser.error("--cpu-ple requires CUDA")
+if args.cpu_ple:
+    from reference_placement import place_on_cuda_with_host_ple
+    tok, model = ck.load("cpu", LoadOptions(merge=False, backend="torch", attn="sdpa"))
+    place_on_cuda_with_host_ple(model)
+    model.device = device
+else:
+    tok, model = ck.load(device, LoadOptions(merge=False, backend="torch"))
+out = args.output.open("x") if args.output else sys.stdout
 with torch.inference_mode(), args.cases.open() as stream:
     for index, line in enumerate(stream):
         case = json.loads(line)
@@ -46,6 +57,8 @@ with torch.inference_mode(), args.cases.open() as stream:
         enc = model.encode(tok, rec, max_state=SERVE_MAX_STATE, max_branch=SERVE_MAX_BRANCH)
         answers = {}
         probabilities = model.probs(enc)
+        if device == "cuda":
+            torch.cuda.synchronize()
         elapsed = time.monotonic() - start
         if index == 0 and args.trace:
             from reference_trace import save_trace
@@ -58,6 +71,6 @@ with torch.inference_mode(), args.cases.open() as stream:
             probs = dict(zip(q["keys"], p.float().tolist(), strict=True))
             answers[q["id"]] = ({"type": "noul", "noul": probs["true"]} if q["type"] == "noul"
                                 else {"type": q["type"], "probabilities": probs})
-        print(json.dumps({"case_id": case["id"], "seconds": elapsed, "device": device,
+        print(json.dumps({"case_id": case["id"], "seconds": elapsed, "device": device, "cpu_ple": args.cpu_ple,
                           "response": {"answers": answers, "usage": {"output_tokens": 0}},
-                          "input_ids": enc["ids"]}), flush=True)
+                          "input_ids": enc["ids"]}), file=out, flush=True)
