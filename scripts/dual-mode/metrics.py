@@ -20,9 +20,12 @@ def load_outputs(path):
 
 
 def distribution(row):
-    answer = row["response"]["answers"]["q"]
-    if row["response"]["usage"]["output_tokens"] != 0:
-        raise ValueError("decision generated tokens")
+    answers = row["response"]["answers"]
+    answer = answers["q"]
+    # The pinned Strands v2 reference reports one output token per typed answer.
+    expected_tokens = len(answers) if row.get("runtime") == "strands-v2" else 0
+    if row["response"]["usage"]["output_tokens"] != expected_tokens:
+        raise ValueError("unexpected output token accounting for " + row["case_id"])
     if answer["type"] == "noul":
         p = {"yes": answer["noul"], "no": 1 - answer["noul"]}
     else:
@@ -66,7 +69,8 @@ def summarize(cases, rows, reference, boundary_margin):
     ece = sum(abs(sum(hits[i]-conf[i] for i in np.flatnonzero(bins == k))) for k in range(10))/len(hits)
     result = dict(n=len(hits), accuracy=np.mean(hits), brier=np.mean(brier), nll=np.mean(nll), ece=ece,
                   seconds_p50_p95_p99=np.percentile(elapsed, [50, 95, 99]).tolist(),
-                  decisions_per_second=len(hits)/sum(elapsed), output_tokens=0)
+                  decisions_per_second=len(hits)/sum(elapsed),
+                  output_tokens=sum(rows[c["id"]]["response"]["usage"]["output_tokens"] for c in cases))
     if reference:
         outside = np.array(margins) > boundary_margin
         result.update(reference_accuracy=np.mean(ref_hits), reference_brier=np.mean(ref_brier),
