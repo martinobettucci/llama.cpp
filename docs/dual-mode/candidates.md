@@ -19,7 +19,7 @@ The counts below come from the safetensors headers at the linked revisions. The 
 
 ## First implementation choice
 
-D1A E2B-it exposes both learned components separately and names the Google revision used in training. Its original runtime supplies the delimiter order, the hidden states required by the pointer and the calibration rule. That made it possible to build and exercise both paths with the existing llama.cpp scheduler. Chon adds a larger adapter. Strands v1 adds three composed seeds. ClassOne v1.1 permits exact head-only weight sharing on the text trunk. Its codebook and staged scoring require a different readout. The matched D1A and Chon measurements below cover three public samples. The workspace CUDA qualification records the independently loaded two-process memory control alongside the hybrid.
+D1A E2B-it exposes both learned components separately and names the Google revision used in training. Its original runtime supplies the delimiter order, the hidden states required by the pointer and the calibration rule. That made it possible to build and exercise both paths with the existing llama.cpp scheduler. Chon adds a larger adapter. Strands v1 adds three composed seeds. ClassOne v1.1 permits exact head-only weight sharing on the text trunk. Its codebook and staged scoring require a different readout. The four matched reference runs below cover three public samples. The workspace CUDA qualification records the independently loaded two-process memory control alongside the hybrid.
 
 ## Separate LoRA measurements
 
@@ -40,8 +40,20 @@ D1A E2B-it targets attention Q/K/V/output and feed-forward gate/up/down projecti
 
 Both ClassOne shards passed their pinned LFS SHA-256 checks. After aligning the text model namespace, all 540 candidate tensors had the same shape, dtype and raw SHA-256 as the corresponding Google IT tensors. They contain 9,257,138,758 identical bytes, or 100% of the candidate trunk and 90.35% of Google's complete multimodal payload. The remaining 1,471 Google tensors are absent from the ClassOne shards. The independently published head file is 12,092,177 bytes on disk. Its size is separate from the shared trunk and from a measured runtime allocation. Per-tensor hashes and norms are in the workspace's `audit/differentials/classone-it.json`.
 
-On the matched CUDA cases the original Chon HF reader with its rank-64 unmerged adapter scored 68/72 on JevBench, 16/24 on Kev and 10/12 on Strands. Original D1A scored 68/72, 20/24 and 8/12. Both used BF16 and a host-resident per-layer table. Chon used four times as many LoRA parameters and had the higher score on the Strands sample. These results support keeping D1A as the first compact, reference-tested port.
+## Reference inference on the RTX 4070 Laptop GPU
 
+The four original runtimes received the same 108 inputs. Counts are correct choices against the dataset labels. Each runtime used BF16 with per-layer embeddings on the host.
+
+| Runtime | JevBench original (72) | Kev sample (24) | Strands generated sample (12) | Total (108) |
+|---|---:|---:|---:|---:|
+| D1A IT | 68 | 20 | 8 | 96 |
+| Chon | 68 | 16 | 10 | 94 |
+| Strands v1 | 68 | 16 | 11 | 95 |
+| Strands v2 | 70 | 15 | 11 | 96 |
+
+The two Strands runtimes reported one output token per request. Their calibrated probability API rounds each probability to four decimals. The metric calculation normalizes these distributions after checking the maximum possible rounding error. The saved JSONL preserves each original response. Strands v1 used the Google IT revision named in its provenance and placed 4,849,416,704 parameter bytes on CUDA. Strands v2 placed 4,896,606,720 bytes on CUDA.
+
+D1A and Strands v2 tied overall and differed by suite. D1A matched the target architecture with a standalone rank-16 adapter, a compact pointer head, and prefill-only decisions. Chon has four times as many LoRA parameters and Strands v1 has three times as many. The Strands v2 storage and approximation costs are measured below.
 
 ## Strands v2 merged weights
 

@@ -22,17 +22,22 @@ def load_outputs(path):
 def distribution(row):
     answers = row["response"]["answers"]
     answer = answers["q"]
-    # The pinned Strands v2 reference reports one output token per typed answer.
-    expected_tokens = len(answers) if row.get("runtime") == "strands-v2" else 0
+    # Both pinned Strands references account for one output token per typed answer.
+    strands = row.get("runtime") in ("strands-v1", "strands-v2")
+    expected_tokens = len(answers) if strands else 0
     if row["response"]["usage"]["output_tokens"] != expected_tokens:
         raise ValueError("unexpected output token accounting for " + row["case_id"])
     if answer["type"] == "noul":
         p = {"yes": answer["noul"], "no": 1 - answer["noul"]}
     else:
         p = answer["probabilities"]
-    if any(not 0 <= v <= 1 for v in p.values()) or abs(sum(p.values()) - 1) > 1e-5:
+    # The Strands API rounds each public probability to four decimal places.
+    # Normalize those rounded values for distribution metrics after checking the rounding bound.
+    total = sum(p.values())
+    tolerance = len(p) * 0.00005 + 1e-12 if strands else 1e-5
+    if not p or any(not 0 <= v <= 1 for v in p.values()) or abs(total - 1) > tolerance:
         raise ValueError("invalid distribution")
-    return p
+    return {k: v / total for k, v in p.items()} if strands else p
 
 
 def summarize(cases, rows, reference, boundary_margin):

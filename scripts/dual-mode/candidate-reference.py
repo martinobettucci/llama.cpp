@@ -1,9 +1,10 @@
-"""Run the pinned Chon or Strands v2 implementation on the same typed requests as D1A."""
+"""Run pinned Chon or Strands implementations on the same typed requests as D1A."""
 import argparse
 from contextlib import redirect_stdout
 import json
 from pathlib import Path
 import sys
+import tempfile
 import time
 
 import torch
@@ -23,10 +24,35 @@ def load(args):
             place_on_cuda_with_host_ple(model.model)
             model.device = torch.device("cuda")
             model.letter_ids = model.letter_ids.to(model.device)
+        torso = model.model
 
         def evaluate(request):
             answers, usage = model.predict(request["state"], request["questions"])
             return {"answers": answers, "usage": usage}
+    elif args.runtime == "strands-v1":
+        from strands_decider.infer import load_engine
+        from strands_decider.schema import SystemOneRequest
+
+        if args.backbone is None:
+            raise ValueError("Strands v1 needs its local Gemma IT backbone")
+        # Redirect only the base location and host embedding placement. The SDK
+        # loads the published tokenizer, three-seed adapter, pointer and calibration.
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = Path(tmp)
+            config_name = "strands_decider_config.json"
+            for path in args.checkpoint.iterdir():
+                if path.name != config_name:
+                    (snapshot / path.name).symlink_to(path.resolve())
+            config = json.loads((args.checkpoint / config_name).read_text())
+            if config["base_model"] != "google/gemma-4-E2B-it":
+                raise ValueError("unexpected Strands v1 backbone")
+            config.update(base_model=str(args.backbone.resolve()), host_embeddings=args.cpu_ple)
+            (snapshot / config_name).write_text(json.dumps(config))
+            model = load_engine(str(snapshot), device=args.device, use_prefix_cache=False)
+        torso = model.model.torso
+
+        def evaluate(request):
+            return model.evaluate(SystemOneRequest.model_validate(request)).model_dump(mode="json", exclude_none=True)
     else:
         from strands_decider.core import Request
         from strands_decider.decision import load_decision_engine
@@ -35,15 +61,23 @@ def load(args):
         if args.cpu_ple:
             place_on_cuda_with_host_ple(model.backend.model)
             model.backend.device = torch.device("cuda")
+        torso = model.backend.model
 
         def evaluate(request):
             return model.evaluate(Request.model_validate(request)).model_dump(mode="json", exclude_none=True)
 
-    return evaluate
+    placement = {"device": args.device}
+    if args.device == "cuda":
+        placed = sum(p.numel() * p.element_size() for p in torso.parameters() if p.is_cuda)
+        if not placed:
+            raise ValueError("reference decoder has no parameters on CUDA")
+        placement.update(device_name=torch.cuda.get_device_name(), cuda_parameter_bytes=placed)
+        print(json.dumps(placement), file=sys.stderr, flush=True)
+    return evaluate, placement
 
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("runtime", choices=["chon", "strands-v2"])
+parser.add_argument("runtime", choices=["chon", "strands-v1", "strands-v2"])
 parser.add_argument("checkpoint", type=Path)
 parser.add_argument("cases", type=Path)
 parser.add_argument("--backbone", type=Path)
@@ -56,7 +90,7 @@ if args.cpu_ple and args.device != "cuda":
 if not args.checkpoint.is_dir() or (args.backbone and not args.backbone.is_dir()):
     parser.error("local model directories are required")
 with redirect_stdout(sys.stderr):
-    evaluate = load(args)
+    evaluate, placement = load(args)
 out = args.output.open("x") if args.output else sys.stdout
 with torch.inference_mode(), args.cases.open() as stream:
     for line in stream:
@@ -67,8 +101,8 @@ with torch.inference_mode(), args.cases.open() as stream:
             if args.device == "cuda":
                 torch.cuda.synchronize()
             elapsed = time.monotonic() - start
-        expected = len(response["answers"]) if args.runtime == "strands-v2" else 0
+        expected = len(response["answers"]) if args.runtime.startswith("strands-") else 0
         if response["usage"]["output_tokens"] != expected:
             raise ValueError(f"unexpected {args.runtime} usage on {case['id']}")
-        print(json.dumps({"case_id": case["id"], "runtime": args.runtime, "device": args.device,
+        print(json.dumps({"case_id": case["id"], "runtime": args.runtime, **placement,
                           "cpu_ple": args.cpu_ple, "seconds": elapsed, "response": response}), file=out, flush=True)
