@@ -1,10 +1,10 @@
 # Gemma 4 E2B-it with D1A decisions
 
-The hybrid server loads a Gemma 4 E2B-it GGUF, a D1A LoRA and a four-tensor pointer head. Chat and completions use the original Gemma text decoder. A decision runs a causal prefill and scores each option at its closing delimiter. The API accepts several questions about the same state.
+The hybrid server loads a Gemma 4 E2B-it GGUF, a D1A LoRA and a four-tensor pointer head. Chat and completions use the original Gemma text decoder. A decision runs a causal prefill and scores each option at its closing delimiter. The API accepts several questions about the same state. On the project workstation, prefix each workload with the workspace's `./run-limited.sh` and run it from the workspace root.
 
 ## Build and prepare the weights
 
-From the fork root, use a C++17 compiler, CMake and Python 3.12 for conversion. The server itself runs entirely in C++. The build script accepts llama.cpp CMake options. CPU is the backend exercised during development.
+From the fork root, use a C++17 compiler, CMake and Python 3.12 for conversion. The server itself runs entirely in C++. The build script accepts llama.cpp CMake options. CPU and NVIDIA CUDA have been exercised on the development workstation.
 
 ```sh
 ./scripts/dual-mode/build.sh
@@ -107,7 +107,14 @@ reference/d1a/.venv/bin/python engine/scripts/dual-mode/reference.py \
   >benchmarks/original.jsonl
 ```
 
-On a CUDA-enabled PyTorch installation, pass `--device cuda` to require the NVIDIA GPU for the original runtime. Each result row records the selected device.
+On a CUDA-enabled PyTorch installation, pass `--device cuda` to require the NVIDIA GPU for the original runtime. Add `--cpu-ple` on an 8 GB card to leave the large per-layer lookup table on the CPU. The original table computes its scaled rows on the CPU and those selected rows move to the CUDA transformer. Each reference output row records the device and placement mode. Use `--output FILE` to write to a new JSONL file. The trace and suite comparison commands above also work with this placement.
+
+The transport test starts a local server on an available loopback port, exercises model discovery, deterministic chat before and after a decision, all three typed questions, and a legacy completion. It records the replies and stops the child server. From the workspace root:
+
+```sh
+./run-limited.sh env LD_LIBRARY_PATH=tools-local/cuda-12.4/lib python3 engine/scripts/dual-mode/check-http.py \
+  build-cuda-ada/bin/llama-server models/gemma/gemma-4-E2B-it-Q4_K_M.gguf models/d1a benchmarks/new-http-run
+```
 
 ## Compare candidate runtimes
 
@@ -129,4 +136,4 @@ Fetch the optional F16 Gemma projector with `prepare.py models --mmproj` and add
 
 The original D1A media form uses `POST /v1/systemone/media` with one `media` object. Its `type` field accepts `image`, `audio` or `video`, and `data` holds the base64-encoded file. The optional `state` can add a text caption. The regular decision route also accepts this form and its existing `images` array of data URLs. Video decoding uses the upstream mtmd video support and FFmpeg.
 
-The small image cases are in `tests/dual-mode-image-cases.jsonl`. Create reproducible spoken-word and video inputs using `python scripts/dual-mode/make-media-cases.py clip-cases.jsonl` with an FFmpeg build that includes Flite. Use the native evaluator's `--cases` argument with either file and the same model, adapter, head and projector. The CPU smoke used two slots, 4096 context tokens, batch and microbatch sizes of 512, and `--no-mmproj-offload`.
+The small image cases are in `tests/dual-mode-image-cases.jsonl`. Create reproducible spoken-word and video inputs using `python scripts/dual-mode/make-media-cases.py clip-cases.jsonl` with an FFmpeg build that includes Flite. Pass either case file as the fourth positional argument of `evaluate.py` and supply `--mmproj models/gemma/mmproj-F16.gguf` for the projector. On the RTX 4070 Laptop, Q8_0 answered all four image, two audio and two video cases correctly, with zero output tokens. The CPU smoke used two slots, 4096 context tokens, batch and microbatch sizes of 512, and `--no-mmproj-offload`.
