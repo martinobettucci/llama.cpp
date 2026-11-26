@@ -121,8 +121,15 @@ def main():
     aligned = {}
     for name, entry in candidate.items():
         target = name
-        if name not in base and "model.language_model." + name in base:
-            target = "model.language_model." + name
+        if name not in base:
+            alternatives = ["model.language_model." + name, "model." + name]
+            if name.startswith("language_model.model."):
+                alternatives.append("model.language_model." + name.removeprefix("language_model.model."))
+            matches = [alias for alias in alternatives if alias in base]
+            if len(matches) > 1:
+                raise ValueError(f"ambiguous base tensor for {name}: {matches}")
+            if matches:
+                target = matches[0]
         if target in aligned:
             raise ValueError(f"ambiguous name mapping for {target}")
         aligned[target] = dict(entry, source_name=name)
