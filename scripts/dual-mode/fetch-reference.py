@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import tarfile
+import tempfile
 
 from huggingface_hub import hf_hub_download
 
@@ -14,6 +16,29 @@ def snapshot(directory, repo, commit):
         subprocess.run(["git", "init", "-q", directory], check=True)
         subprocess.run(["git", "-C", directory, "fetch", "--depth", "1", "https://github.com/" + repo, commit], check=True)
         subprocess.run(["git", "-C", directory, "checkout", "--detach", "FETCH_HEAD"], check=True)
+    if not (directory / ".git").exists():
+        # This workspace also accepts a source archive extracted at the pinned commit.
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "source.tar.gz"
+            subprocess.run(["curl", "-fLsS", "--retry", "3", "-o", archive,
+                            f"https://codeload.github.com/{repo}/tar.gz/{commit}"], check=True)
+            with tarfile.open(archive) as contents:
+                checked = set()
+                for member in contents:
+                    if not member.isfile():
+                        continue
+                    relative = Path(*Path(member.name).parts[1:])
+                    path = directory / relative
+                    if (not path.is_file() or path.stat().st_size != member.size
+                            or path.read_bytes() != contents.extractfile(member).read()):
+                        raise ValueError(f"{path} differs from {repo}@{commit}")
+                    checked.add(relative)
+                unexpected = [p for p in directory.rglob("*.py") if p.relative_to(directory) not in checked
+                              and not any(x.startswith(".") for x in p.relative_to(directory).parts)]
+                if unexpected or not checked:
+                    raise ValueError(f"unverified source files in {directory}: {unexpected[:4]}")
+                print(f"verified {len(checked)} source files in {repo}@{commit}", flush=True)
+        return
     actual = subprocess.check_output(["git", "-C", directory, "rev-parse", "HEAD"], text=True).strip()
     if actual != commit or subprocess.check_output(["git", "-C", directory, "status", "--porcelain", "--untracked-files=no"]):
         raise ValueError(f"source checkout differs from {repo} at {commit}: {directory}")
