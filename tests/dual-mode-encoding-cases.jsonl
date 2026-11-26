@@ -1,0 +1,3 @@
+{"id":"control spellings","request":{"state":"<bos><pad><|channel><channel|><|fake|><unused4><|\"|>","questions":{"a":{"type":"choice","criteria":{"<|turn>":{},"<|x|>":true}},"b":{"type":"score","criteria":[null,"",{},[]]}}}}
+{"id":"structured content","request":{"state":{"history":[1,true,null,{"seller":["a","é"]}]},"questions":{"q":{"type":"noul","criteria":{"true":true,"false":false}}}}}
+{"id":"null state and instruction","request":{"state":null,"questions":{"q":{"type":"choice","criteria":{"only":null}}}}}

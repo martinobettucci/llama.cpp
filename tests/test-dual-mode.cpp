@@ -7,12 +7,15 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <filesystem>
+#include <cstdlib>
 #include <map>
 #include <tuple>
 
 #include <cmath>
 #include <future>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <thread>
 
@@ -29,6 +32,9 @@ static json invoke(const server_http_context::handler_t & handler, const json & 
 static void require(bool value, const char * msg) {
     if (!value) { throw std::runtime_error(msg); }
 }
+
+#include "dual-mode-chat.h"
+#include "dual-mode-concurrency.h"
 
 using tensor_location = std::tuple<const void *, const void *, size_t>;
 
@@ -64,10 +70,44 @@ static std::string logits_fingerprint(llama_context * ctx) {
     return digest;
 }
 
+static void memory_gate() {
+    // A separate sampler reads both processes' PSS while the warmed models coexist.
+    if (const char * gate_path = std::getenv("DUAL_MODE_MEMORY_GATE")) {
+        std::ofstream(std::string(gate_path) + ".ready").close();
+        while (!std::filesystem::exists(gate_path)) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+    }
+}
+
 int main(int argc, char ** argv) {
     const bool hybrid = std::any_of(argv + 1, argv + argc, [](const char * arg) {
         return std::string(arg) == "--decision-head";
     });
+    std::string profile_mode;
+    if (argc >= 3 && std::string(argv[1]) == "--profile-mode") {
+        profile_mode = argv[2];
+        if (profile_mode != "generative" && profile_mode != "decision" && profile_mode != "mixed") { return 2; }
+        if (profile_mode != "generative" && !hybrid) { return 2; }
+        argv[2] = argv[0];
+        argv += 2;
+        argc -= 2;
+    }
+    size_t stress_pairs = 0;
+    if (argc >= 3 && std::string(argv[1]) == "--stress") {
+        stress_pairs = std::stoul(argv[2]);
+        if (!hybrid || stress_pairs < 2 || stress_pairs > 64) { return 2; }
+        argv[2] = argv[0];
+        argv += 2;
+        argc -= 2;
+    }
+    size_t repetitions = 0;
+    if (argc >= 3 && std::string(argv[1]) == "--bench-chat") {
+        repetitions = std::stoul(argv[2]);
+        argv[2] = argv[0];
+        argv += 2;
+        argc -= 2;
+    }
     std::string cases;
     if (argc >= 3 && std::string(argv[1]) == "--cases") {
         cases = argv[2];
@@ -95,9 +135,24 @@ int main(int argc, char ** argv) {
         json chat = json::parse(R"({"messages":[{"role":"user","content":"Reply with the word blue."}],
             "temperature":0,"max_tokens":4,"seed":42,"logprobs":true})");
         auto generate = [&] { return invoke(routes.post_chat_completions, chat).at("choices").at(0); };
-        json first = generate();
-        std::cout << json{{"chat", first}}.dump() << std::endl;
+        json first;
+        if (profile_mode != "decision") {
+            first = generate();
+            std::cout << json{{"chat", first}}.dump() << std::endl;
+        }
+        if (profile_mode != "decision") { memory_gate(); }
+        if (repetitions > 0) {
+            check_chat_contracts(routes);
+            benchmark_chat(routes, repetitions);
+        }
         if (hybrid) {
+            const auto props = invoke(routes.get_props, json::object());
+            const auto & weights = props.at("decision_weights");
+            require(weights.at("adapter_buffer_bytes").get<size_t>() >= 96632832, "adapter allocation too small");
+            require(weights.at("head_arena_bytes").get<size_t>() >= 3147776, "head arena too small");
+            std::cout << json{{"decision_weights", weights}}.dump() << std::endl;
+        }
+        if (hybrid && profile_mode != "generative") {
             json questions = json::parse(R"({
                 "team":{"type":"choice","instructions":"Which team should handle this?",
                     "criteria":{"billing":"payments","technical":"technical problems"}},
@@ -111,6 +166,7 @@ int main(int argc, char ** argv) {
                 return result.at("answers");
             };
             const auto answers = decide(request);
+            if (profile_mode == "decision") { memory_gate(); }
             std::cout << json{{"answers", answers}}.dump() << std::endl;
             for (const auto & item : questions.items()) {
                 auto single = request;
@@ -141,11 +197,15 @@ int main(int argc, char ** argv) {
                                       {"response", response}}.dump() << std::endl;
                 }
             }
-            auto mixed = std::async(std::launch::async, [&] { return decide(request); });
-            require(generate().at("message") == first.at("message"), "generation changed between modes");
-            require(mixed.get().at("team").at("choice") == answers.at("team").at("choice"), "mixed decision changed");
-            // Leave the scheduler in generative mode before inspecting the full vocabulary.
-            require(generate().at("message") == first.at("message"), "final chat differs");
+            if (stress_pairs) { stress_routes(routes, stress_pairs); }
+            if (profile_mode != "decision") {
+                auto mixed = std::async(std::launch::async, [&] { return decide(request); });
+                require(generate().at("message") == first.at("message"), "generation changed between modes");
+                require(mixed.get().at("team").at("choice") == answers.at("team").at("choice"), "mixed decision changed");
+                // Leave the scheduler in generative mode before inspecting the full vocabulary.
+                require(generate().at("message") == first.at("message"), "final chat differs");
+            }
+
         }
     } catch (const std::exception & e) {
         std::cerr << e.what() << std::endl;
@@ -156,7 +216,7 @@ int main(int argc, char ** argv) {
     require(llama_get_model(ctx.get_llama_context()) == model, "model reloaded");
     require(allocations(model) == locations, "backbone tensor allocations changed");
     memory_report(ctx.get_llama_context(), "after_requests");
-    if (status == 0) {
+    if (status == 0 && profile_mode != "decision") {
         const auto final_logits = logits_fingerprint(ctx.get_llama_context());
         std::cout << json{{"logits_sha256_before", initial_logits}, {"logits_sha256_after", final_logits}}.dump() << std::endl;
         require(initial_logits == final_logits, "full vocabulary logits changed after mode switches");

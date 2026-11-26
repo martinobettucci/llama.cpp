@@ -48,23 +48,44 @@ def metrics(base, candidate, spectrum):
     x, y = view(base), view(candidate)
     hx, hy = hashlib.sha256(), hashlib.sha256()
     aa = bb = ab = dd = 0.0
-    identical = 0
+    identical = nonfinite_pairs = nonfinite_mismatches = 0
+    raw_x, raw_y = hashlib.sha256(), hashlib.sha256()
     for pos in range(0, len(x), 131072):
-        a = values(x[pos:pos+131072], base["dtype"]).astype("<f8")
-        b = values(y[pos:pos+131072], candidate["dtype"]).astype("<f8")
+        raw_a, raw_b = x[pos:pos+131072], y[pos:pos+131072]
+        raw_x.update(raw_a.tobytes())
+        raw_y.update(raw_b.tobytes())
+        va, vb = values(raw_a, base["dtype"]), values(raw_b, candidate["dtype"])
+        if va.dtype.kind in "iu" or vb.dtype.kind in "iu":
+            # longdouble on this platform has at least 64 mantissa bits for integer comparison.
+            if np.finfo(np.longdouble).nmant < 63 and (va.dtype.itemsize == 8 or vb.dtype.itemsize == 8):
+                raise ValueError("exact 64-bit integer comparison needs a wider mantissa")
+            equal = va.astype(np.longdouble) == vb.astype(np.longdouble)
+        else:
+            equal = (va == vb) | (np.isnan(va) & np.isnan(vb))
+        identical += int(np.count_nonzero(equal))
+        a, b = va.astype("<f8"), vb.astype("<f8")
         hx.update(a.tobytes())
         hy.update(b.tobytes())
+        finite = np.isfinite(a) & np.isfinite(b)
+        if not finite.all():
+            nonfinite_pairs += int(np.count_nonzero(~finite))
+            nonfinite_mismatches += int(np.count_nonzero(~finite & ~equal))
+            a, b = a[finite], b[finite]
         delta = a-b
         aa += a @ a
         bb += b @ b
         ab += a @ b
         dd += delta @ delta
-        identical += int(np.count_nonzero(a == b))
-    result = dict(base_sha256_f64le=hx.hexdigest(), candidate_sha256_f64le=hy.hexdigest(),
+    result = dict(base_raw_sha256=raw_x.hexdigest(), candidate_raw_sha256=raw_y.hexdigest(),
+                  nonfinite_pairs=nonfinite_pairs, nonfinite_mismatches=nonfinite_mismatches,
+                  base_sha256_f64le=hx.hexdigest(), candidate_sha256_f64le=hy.hexdigest(),
                   identical_parameters=identical, frobenius=math.sqrt(dd),
                   relative_error=math.sqrt(dd/aa) if aa else None,
                   cosine=float(ab/math.sqrt(aa*bb)) if aa and bb else None)
-    if spectrum and dd and len(base["shape"]) == 2:
+    if spectrum and dd and not nonfinite_pairs and len(base["shape"]) == 2:
+        if base["parameters"] > 16_000_000:
+            result["spectrum_status"] = "above exact SVD budget of 16 million matrix elements"
+            return result
         m = values(x, base["dtype"]).astype("float64") - values(y, candidate["dtype"])
         singular = np.linalg.svd(m.reshape(base["shape"]), compute_uv=False)
         energy = np.cumsum(singular**2)
@@ -106,11 +127,11 @@ def main():
             row["status"] = "unverified_values"
         else:
             row.update(metrics(a, b, args.spectrum))
-            exact = row["base_sha256_f64le"] == row["candidate_sha256_f64le"]
+            exact = row["identical_parameters"] == a["parameters"]
             row["status"] = "equal_values" if exact else "modified"
             equal_params += row["identical_parameters"]
             equal_tensors += int(exact)
-            if exact and a["dtype"] == b["dtype"]:
+            if exact and a["dtype"] == b["dtype"] and row["base_raw_sha256"] == row["candidate_raw_sha256"]:
                 shared += a["bytes"]
         rows.append(row)
     summary = {"base_parameters": sum(t["parameters"] for t in base.values()),
