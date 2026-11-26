@@ -60,6 +60,8 @@ for manifest in sorted((root / "audit/hub").glob("*.json")):
         if size != obj["size"]:
             if size > obj["size"]:
                 raise ValueError(f"oversized download {partial}")
+            if args.fetch_weights and path.suffix == ".safetensors":
+                raise ValueError(f"incomplete download {partial}: {size} of {obj['size']} bytes")
             print(f"{path.relative_to(root)} {size/obj['size']:.1%}")
             continue
         try:

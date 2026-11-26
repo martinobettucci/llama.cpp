@@ -19,7 +19,7 @@ The counts below come from the safetensors headers at the linked revisions. The 
 
 ## First implementation choice
 
-D1A E2B-it exposes both learned components separately and names the Google revision used in training. Its original runtime supplies the delimiter order, the hidden states required by the pointer and the calibration rule. That made it possible to build and exercise both paths with the existing llama.cpp scheduler. Chon adds a larger adapter. Strands v1 adds three composed seeds. ClassOne v1.1 permits exact head-only weight sharing on the text trunk. Its codebook and staged scoring require a different readout. Cross-model quality rankings and measured memory savings against two concurrently loaded engines remain open until paired measurements are available.
+D1A E2B-it exposes both learned components separately and names the Google revision used in training. Its original runtime supplies the delimiter order, the hidden states required by the pointer and the calibration rule. That made it possible to build and exercise both paths with the existing llama.cpp scheduler. Chon adds a larger adapter. Strands v1 adds three composed seeds. ClassOne v1.1 permits exact head-only weight sharing on the text trunk. Its codebook and staged scoring require a different readout. The matched D1A and Chon measurements below cover three public samples. The workspace CUDA qualification records the independently loaded two-process memory control alongside the hybrid.
 
 ## Separate LoRA measurements
 
@@ -41,3 +41,12 @@ D1A E2B-it targets attention Q/K/V/output and feed-forward gate/up/down projecti
 Both ClassOne shards passed their pinned LFS SHA-256 checks. After aligning the text model namespace, all 540 candidate tensors had the same shape, dtype and raw SHA-256 as the corresponding Google IT tensors. They contain 9,257,138,758 identical bytes, or 100% of the candidate trunk and 90.35% of Google's complete multimodal payload. The remaining 1,471 Google tensors are absent from the ClassOne shards. The independently published head file is 12,092,177 bytes on disk. Its size is separate from the shared trunk and from a measured runtime allocation. Per-tensor hashes and norms are in the workspace's `audit/differentials/classone-it.json`.
 
 On the matched CUDA cases the original Chon HF reader with its rank-64 unmerged adapter scored 68/72 on JevBench, 16/24 on Kev and 10/12 on Strands. Original D1A scored 68/72, 20/24 and 8/12. Both used BF16 and a host-resident per-layer table. Chon used four times as many LoRA parameters and had the higher score on the Strands sample. These results support keeping D1A as the first compact, reference-tested port.
+
+
+## Strands v2 merged weights
+
+The SHA-256-verified merged file contains 2,011 tensors with matching names and shapes in the Google IT training snapshot. Of these, 1,736 match byte for byte and 275 BF16 tensors changed. The separate readout adds one tensor. The unchanged buffers account for 6,520,243,142 bytes (63.63% of the Google backbone). Storing every changed tensor and the readout in their published representations would add 3,726,898,176 bytes. The per-layer embedding table matches exactly.
+
+Of the 245 attention and MLP projection matrices, 205 changed. In each changed matrix, a 64 × 64 submatrix of the BF16 weight difference had numerical rank above 48 in FP64. Across all 245 complete projection matrices, a randomized SVD on the RTX 4070 Laptop GPU achieved relative Frobenius residuals of 42.47% at rank 16, 29.40% at rank 48 and 25.31% at rank 64. These residuals measure reconstruction of the published differences. Task accuracy with an approximated adapter would require a separate inference evaluation. The Strands prefix-bidirectional attention and dedicated readout also require a separate decision graph.
+
+See the workspace results in `audit/differentials/strands-v2-it.json` and `audit/differentials/strands-v2-rank-cuda.json`. The comparison used `audit-models.py` on the backbone plus readout and `merged-rank.py` on the matched decoder projections.
