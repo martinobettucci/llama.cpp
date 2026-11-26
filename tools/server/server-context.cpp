@@ -290,6 +290,9 @@ struct server_slot {
     };
     tts_ctx tts;
 
+    // For D1A, only option endings and the final decision position survive a decode batch.
+    std::map<int32_t, std::vector<float>> d1a_rows;
+
     // speculative decoding
     common_speculative * spec;
 
@@ -427,6 +430,7 @@ struct server_slot {
         SLT_DBG(*this, "%s", "\n");
 
         spec_is_replay = false;
+        d1a_rows.clear();
 
         last_nl_pos    = 0;
         generated      = {};
@@ -2578,6 +2582,20 @@ private:
                 }
                 res->scores = std::move(scores);
             }
+        } else if (this->decision.d1a) {
+            std::vector<const float *> rows;
+            try {
+                for (const int32_t pos : decision.markers) {
+                    rows.push_back(slot.d1a_rows.at(pos).data());
+                }
+                res->scores = this->decision.d1a->score(slot.d1a_rows.at(decision.pointer).data(), rows);
+            } catch (const std::out_of_range &) {
+                send_error(slot, "missing D1A readout position", ERROR_TYPE_SERVER);
+                return;
+            } catch (const std::exception & e) {
+                send_error(slot, e.what(), ERROR_TYPE_SERVER);
+                return;
+            }
         } else {
             // the outputs of this slot in this batch are the last tokens of the prompt
             std::vector<int32_t> idx;
@@ -2592,25 +2610,6 @@ private:
                 return i >= 0 && i < (int32_t) idx.size() ? llama_get_embeddings_ith(slot.ctx_tgt, idx[i]) : nullptr;
             };
 
-            if (this->decision.d1a) {
-                std::vector<const float *> rows;
-                for (int32_t marker : decision.markers) {
-                    auto * row = get_embd(marker);
-                    if (!row) {
-                        send_error(slot, "missing D1A option embedding", ERROR_TYPE_SERVER);
-                        return;
-                    }
-                    rows.push_back(row);
-                }
-                try {
-                    res->scores = this->decision.d1a->score(get_embd(decision.pointer), rows);
-                } catch (const std::exception & e) {
-                    send_error(slot, e.what(), ERROR_TYPE_SERVER);
-                    return;
-                }
-                queue_results.send(std::move(res));
-                return;
-            }
             // joint head (decision model): the scores are the first rows
             for (int32_t i = 0; i < decision.n_scores; i++) {
                 const float * embd = i < (int32_t) idx.size() ? llama_get_embeddings_ith(slot.ctx_tgt, idx[i]) : nullptr;
@@ -4162,7 +4161,7 @@ private:
 
                             // the outputs of a decision are read from one batch
                             const int32_t n_decision_first = slot.task->type == SERVER_TASK_TYPE_DECISION ? slot.task->decision.pos_first() : -1;
-                            if (n_decision_first >= 0 && slot.task->n_tokens() - n_decision_first > n_batch) {
+                            if (!decision.d1a && n_decision_first >= 0 && slot.task->n_tokens() - n_decision_first > n_batch) {
                                 send_error(slot,
                                            string_format("the question and its options (%d tokens) are too large to process. "
                                                          "increase the batch size (current batch size: %d)",
@@ -4551,7 +4550,7 @@ private:
                         }
 
                         // the outputs of a decision are read from one batch, do not split them
-                        if (slot.prompt.n_tokens() == n_decision_first && batch.size() + slot.task->n_tokens() - n_decision_first > n_batch) {
+                        if (!decision.d1a && slot.prompt.n_tokens() == n_decision_first && batch.size() + slot.task->n_tokens() - n_decision_first > n_batch) {
                             break;
                         }
 
@@ -4886,6 +4885,22 @@ private:
                 }
             }
         });
+
+        if (decision.d1a) {
+            for (int i = 0; i < batch.view.size(); ++i) {
+                const auto & token = batch.view.tokens[i];
+                if (!token.output) { continue; }
+                auto & slot = slots.at(token.seq_id);
+                if (!slot.task || slot.task->type != SERVER_TASK_TYPE_DECISION) { continue; }
+                const auto & plan = slot.task->decision;
+                const int32_t pos = token.pos[0];
+                if (pos == plan.pointer || std::binary_search(plan.markers.begin(), plan.markers.end(), pos)) {
+                    if (const float * row = llama_get_embeddings_ith(ctx_tgt, i)) {
+                        slot.d1a_rows[pos].assign(row, row + llama_model_n_embd_out(model_tgt));
+                    }
+                }
+            }
+        }
 
         auto accept_special_token = [&](server_slot & slot, llama_token token) {
             return params_base.special ||
