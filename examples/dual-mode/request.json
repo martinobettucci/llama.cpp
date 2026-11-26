@@ -1,0 +1,12 @@
+{
+  "state": "Le client a été facturé deux fois et demande un remboursement.",
+  "questions": {
+    "service": {
+      "type": "choice",
+      "instructions": "Quel service doit traiter cette demande ?",
+      "criteria": {"facturation": "Paiements et remboursements", "technique": "Pannes et assistance"}
+    },
+    "remboursement": {"type": "noul", "instructions": "Le client demande-t-il un remboursement ?"},
+    "priorité": {"type": "score", "instructions": "Quelle est la priorité ?", "criteria": ["faible", "moyenne", "haute"]}
+  }
+}

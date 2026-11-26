@@ -1,0 +1,82 @@
+"""Score each suite independently, requiring one complete response per case."""
+import argparse
+from collections import defaultdict
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+
+def load_outputs(path):
+    by_id = {}
+    for line in path.read_text().splitlines():
+        row = json.loads(line)
+        if "case_id" in row:
+            if row["case_id"] in by_id:
+                raise ValueError("duplicate case " + row["case_id"])
+            by_id[row["case_id"]] = row
+    return by_id
+
+
+def distribution(row):
+    answer = row["response"]["answers"]["q"]
+    if row["response"]["usage"]["output_tokens"] != 0:
+        raise ValueError("decision generated tokens")
+    if answer["type"] == "noul":
+        p = {"yes": answer["noul"], "no": 1 - answer["noul"]}
+    else:
+        p = answer["probabilities"]
+    if any(not 0 <= v <= 1 for v in p.values()) or abs(sum(p.values()) - 1) > 1e-5:
+        raise ValueError("invalid distribution")
+    return p
+
+
+def summarize(cases, rows, reference):
+    hits, conf, brier, nll, elapsed = [], [], [], [], []
+    agreement, kl, delta, ref_hits = [], [], [], []
+    for case in cases:
+        identifier, target = case["id"], case["target"]
+        row = rows[identifier]
+        p = distribution(row)
+        winner = max(p, key=p.get)
+        hits.append(winner == target)
+        conf.append(p[winner])
+        brier.append(sum((v - (k == target))**2 for k, v in p.items()))
+        nll.append(-math.log(max(p[target], 1e-300)))
+        elapsed.append(row["seconds"])
+        if reference:
+            ref = distribution(reference[identifier])
+            if p.keys() != ref.keys():
+                raise ValueError("mismatched labels for " + identifier)
+            best = max(ref, key=ref.get)
+            agreement.append(winner == best)
+            ref_hits.append(best == target)
+            kl.append(sum(v * math.log(v / max(1e-300, p[k])) for k, v in ref.items() if v > 0))
+            delta.append(max(abs(ref[k]-p[k]) for k in p))
+    bins = np.minimum(9, (np.array(conf) * 10).astype(int))
+    ece = sum(abs(sum(hits[i]-conf[i] for i in np.flatnonzero(bins == k))) for k in range(10))/len(hits)
+    result = dict(n=len(hits), accuracy=np.mean(hits), brier=np.mean(brier), nll=np.mean(nll), ece=ece,
+                  seconds_p50_p95_p99=np.percentile(elapsed, [50, 95, 99]).tolist(),
+                  decisions_per_second=len(hits)/sum(elapsed), output_tokens=0)
+    if reference:
+        result.update(agreement=np.mean(agreement), kl_reference_to_cpp=np.mean(kl),
+                      max_probability_error=max(delta), accuracy_delta=np.mean(hits)-np.mean(ref_hits))
+    return result
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("cases", type=Path)
+parser.add_argument("results", type=Path)
+parser.add_argument("--reference", type=Path)
+args = parser.parse_args()
+groups = defaultdict(list)
+rows = load_outputs(args.results)
+reference = load_outputs(args.reference) if args.reference else None
+cases = [json.loads(line) for line in args.cases.read_text().splitlines()]
+ids = {case["id"] for case in cases}
+if len(ids) != len(cases) or ids != rows.keys() or (reference is not None and ids != reference.keys()):
+    raise ValueError("case IDs must match exactly across all inputs")
+for case in cases:
+    groups[case["suite"]].append(case)
+print(json.dumps({name: summarize(items, rows, reference) for name, items in groups.items()}, indent=2))

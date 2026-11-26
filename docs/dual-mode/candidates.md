@@ -1,0 +1,22 @@
+# Decision checkpoint inventory
+
+The counts below come from the safetensors headers at the linked revisions. The byte column covers tensor payloads in those files. Auxiliary files such as PyTorch-format heads are outside that column. A matching name and shape establishes a candidate for numerical comparison.
+
+| Checkpoint | Tensors | Payload bytes | Integration evidence |
+|---|---:|---:|---|
+| [JohnP1/d1a-e2b-it](https://huggingface.co/JohnP1/d1a-e2b-it/tree/0b96589e3140efe5467a2a9d28eb3f3db262209c) | 414 | 99,780,608 | D1A v0.6 names the exact IT training revision. Separate LoRA, F32 pointer and scalar temperature. First native port. |
+| [ninhnv/chon-1.0-e2b](https://huggingface.co/ninhnv/chon-1.0-e2b/tree/5ef9c07c77bfb7637637f1882743703ea139ee8e) | 410 | 386,531,328 | IT adapter rank 64, alpha 64. Reads option letters through the LM head. Grouping, reordered options and post-calibration matter for parity. |
+| [StrandsAgents/strands-decider-E2B-gemma4-v1-2610](https://huggingface.co/StrandsAgents/strands-decider-E2B-gemma4-v1-2610/tree/49942ec11bd4678fa916d6b5f1abf460063bc4db) | 416 | 299,354,112 | IT. Three seeds composed into a rank-48 adapter. Six head tensors and per-primitive calibration. |
+| [StrandsAgents/strands-decider-E2B-gemma4-v2-2611](https://huggingface.co/StrandsAgents/strands-decider-E2B-gemma4-v2-2611/tree/eca68159a790d1e7ff93559d166dc3fbe24d5975) | 2,012 | 10,247,141,318 | IT, merged. Dedicated readout and prefix-bidirectional attention without the sliding window. No separate adapter in this snapshot. |
+| [BricksDisplay/jevling-e2b-v1](https://huggingface.co/BricksDisplay/jevling-e2b-v1/tree/8257dcaeb8935488629d08f0418dedcdd18e3673) | 1,951 | 10,208,596,934 | IT full checkpoint. Calibration is folded into the last norm. Cross-mode reuse requires recovering the original generative weights. |
+| [JohnP1/d1a-e2b](https://huggingface.co/JohnP1/d1a-e2b/tree/42f61942442f06b9f4c572c071b63684f3ac0dea) | 414 | 99,780,608 | Pretrained trunk. The adapter geometry matches the IT variant, but the training base differs. |
+| [sungwon1110/gemma4-e2b-gev](https://huggingface.co/sungwon1110/gemma4-e2b-gev/tree/47026a10c24f17f309c4fea65d5a86eea0e7b2e3) | 410 | 96,632,832 | Pretrained trunk, rank 16, alpha 32. The separate head is distributed in head.pt. |
+| [onatm/gev-e2b](https://huggingface.co/onatm/gev-e2b/tree/ba812a5c846dbdbd14ee5c1f615f636bcaa42549) | 414 | 99,780,608 | Pretrained trunk. LoRA, pointer and calibration are public. At this revision the model card describes a private inference implementation. |
+| [jeff-legacy/Jeff-Gemma4-E2B](https://huggingface.co/jeff-legacy/Jeff-Gemma4-E2B/tree/e0fbb941b29635acbc69af49021576027e79cfd6) | 541 | 9,257,922,118 | IT-derived text-only shards and a separate readout. Requires namespace alignment for comparison with the Google multimodal wrapper. |
+| [devops-thiago/classone-gemma4-e2b](https://huggingface.co/devops-thiago/classone-gemma4-e2b/tree/2ba24ffa7716c132485c6b441b0a34bb723749ac) | 540 | 9,257,138,758 | The v1.1 repair card identifies unmodified IT text and per-layer embeddings plus v1.0 heads. Stage 2 can shortlist 16 options. Compare tensors before accepting head-only sharing. |
+| [mlx-community/gemma-4-e2b-it-OptiQ-4bit-decision](https://huggingface.co/mlx-community/gemma-4-e2b-it-OptiQ-4bit-decision/tree/e833529ae8ad5a276221fb3011b6372d86f258bf) | 3,039 | 5,380,710,350 | Trained on the MLX OptiQ 4-bit trunk. Joint schema head has 122 tensors. Porting needs an equivalent quantized base and readout. |
+| [System One Open](https://github.com/mithalouni/system-one-open/tree/77f1f7cccf8aa752e0ed7edcc8d2094bac707bdc) | — | — | The reference repository documents attention LoRA training on IT. Its README places merged weights on a Modal volume and marks the Hugging Face upload as pending. No tensor payload was obtained from that repository. |
+
+## First implementation choice
+
+D1A E2B-it exposes both learned components separately and names the Google revision used in training. Its original runtime supplies the delimiter order, the hidden states required by the pointer and the calibration rule. That made it possible to build and exercise both paths with the existing llama.cpp scheduler. Chon adds a larger adapter. Strands v1 adds three composed seeds. ClassOne v1.1 merits a separate head-only comparison in light of the publisher’s repair. Cross-model quality rankings and measured memory savings against two concurrently loaded engines remain open until paired measurements are available.
