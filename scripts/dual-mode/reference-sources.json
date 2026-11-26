@@ -22,6 +22,20 @@
       "commit": "455e7b95853364a575253f8d960c9b04b51fe050"
     }
   },
+  "candidate_sources": {
+    "classone": {
+      "repo": "devops-thiago/class-one",
+      "commit": "d615e28fadd7ecac6b97512404645e61d5b9cb88"
+    },
+    "jeff-v1": {
+      "repo": "firelex/jeff",
+      "commit": "23db01ac8d3257809f2dff3da8de9dbbc9ef78c3"
+    },
+    "gev-kev": {
+      "repo": "jaredpalmer/kev",
+      "commit": "0c142becde423a0c68ec857f7831dac0315588a1"
+    }
+  },
   "hf_reference": {
     "repo": "google/gemma-4-E2B-it",
     "revision": "3e22461f65e89153144f8adb70e3b8c2cc9845a7",
