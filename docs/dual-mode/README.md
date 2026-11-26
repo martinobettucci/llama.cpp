@@ -43,3 +43,51 @@ build-dual/bin/test-dual-mode -m models/gemma/gemma-4-E2B-it-Q4_K_M.gguf \
 The test calls the same route handlers and scheduler used by the HTTP listener. It checks all three question types, isolated and grouped results, mixed requests, normalized probabilities, zero generated tokens and the addresses of the backing tensors. It reports backend allocation sizes. HTTP transport can be checked separately using the client above.
 
 The protocol represents score criteria as an ordered JSON array. Results use zero-based level keys and report their probability-weighted mean. Noul returns the probability of the affirmative option. Choice returns the most probable key and the TypeSafe confidence computed from the distribution.
+
+## Running on a GPU
+
+For NVIDIA CUDA, build on a host with a working NVIDIA driver and CUDA toolkit. For Vulkan, install the Vulkan development headers and loader, SPIRV-Headers and the GLSL compiler. Use a separate build directory per backend.
+
+```sh
+BUILD_DIR="$PWD/build-cuda" ./scripts/dual-mode/build.sh -DGGML_CUDA=ON
+build-cuda/bin/llama-server --list-devices
+
+BUILD_DIR="$PWD/build-vulkan" ./scripts/dual-mode/build.sh -DGGML_VULKAN=ON
+build-vulkan/bin/llama-server --list-devices
+```
+
+Select the identifier shown for the physical card. For example, add `--device CUDA0 -ngl 99` to the server command above when CUDA0 is the intended NVIDIA device. The backbone and its LoRA use llama.cpp's backend placement. The small F32 pointer readout runs on the CPU after the selected hidden rows reach host memory. Request the CPU explicitly with `-ngl 0` for a CPU baseline.
+
+For a hardware-qualified evaluation, use the evaluator below. It records the actual device and its allocated backbone bytes and requires nonzero weight allocation on the requested GPU. Omit `--reference` to compute native-only results.
+
+```sh
+python scripts/dual-mode/evaluate.py build-cuda/bin/test-dual-mode \
+  models/gemma/gemma-4-E2B-it-Q4_K_M.gguf models/d1a cases.jsonl results-cuda \
+  --device CUDA0 --reference d1a-original.jsonl
+```
+
+## Numerical and concurrency checks
+
+The following commands use the workspace's model and case paths. Set `fork` to the unpacked llama.cpp source directory. The reference scripts import the original D1A package and its locked Torch dependencies. Use the revision in the source manifest. The native and reference traces compare the first case in the files. Pick a single-question case whose entire row fits one microbatch.
+
+```sh
+fork=engine
+python "$fork/scripts/dual-mode/encoding-fixtures.py" models/gemma benchmarks/cases.jsonl >reference-rows.jsonl
+build/bin/test-d1a-encoding models/gemma/gemma-4-E2B-it-Q4_K_M.gguf models/d1a/head-f32.gguf reference-rows.jsonl
+build/bin/test-d1a-trace reference-rows.jsonl native-trace models/d1a/head-f32.gguf \
+  -m models/gemma/gemma-4-E2B-it-Q4_K_M.gguf --lora models/d1a/adapter-f32.gguf \
+  -c 256 -b 128 -ub 128 -np 1 -t 4 --threads-batch 4 -ngl 0
+python "$fork/scripts/dual-mode/reference.py" models/gemma models/d1a benchmarks/cases.jsonl \
+  --device auto --trace reference-trace >d1a-original.jsonl
+python "$fork/scripts/dual-mode/compare-trace.py" native-trace models/d1a --reference reference-trace
+```
+
+The trace contains the residual at each of the 35 decoder layers, final normalized hidden states at all readout positions, raw pointer scores and the calibrated answer. The comparator also replays the source F32 head on the exact native final states. The default first-divergence threshold is 1% relative L2. Use `--relative-threshold` to change it. Pass `--two-contexts` before the fixture path to attach an independent chat context to the same model and measure its additional KV and compute buffers.
+
+The native scheduler test accepts `--bench-chat 12` or `--stress 8` before model options. For the chat-contract and timing trials add `--jinja --reasoning off`. These trials exercise legacy completions, structured JSON, tool calls and streaming. Stress trials cancel a live stream and compare simultaneous chat and binary decisions with their isolated controls. The `/props` response includes the actual decision adapter backend buffer bytes and the pointer head's GGML arena size. Linux process PSS measurements are available through `profile.py`.
+
+## Quantization and packaging
+
+The F32 adapter and head can stay fixed while the backbone varies. Use `prepare.py --quant` for the BF16, Q8_0, Q6_K, Q5_K_M and Q4_K_M distributions. To isolate the per-layer embedding table, `replace-ple.py models/gemma models/ple-bf16` copies the verified Q4_K_M source and substitutes that single tensor from the verified BF16 source. It verifies every output tensor and writes the derived hash and its two parent hashes to a local configuration. Pass that configuration explicitly when benchmarking the mixed model.
+
+`package.py WORKSPACE NEW_DIRECTORY` creates a local release directory with the three verified GGUF files, decision configuration, source archive, attribution and SHA-256 sums. The source archive uses a clean committed fork and includes build instructions. The source lock and detailed evidence are listed in the workspace README.
