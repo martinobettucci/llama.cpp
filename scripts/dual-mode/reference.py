@@ -10,6 +10,7 @@ import torch
 from d1a.backends.checkpoint import Checkpoint, LoadOptions
 from d1a.core.api import SystemOneRequest, to_record
 from d1a.core.encoding import SERVE_MAX_BRANCH, SERVE_MAX_STATE
+from reference_placement import parameter_placement, place_on_cuda_with_host_ple
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("backbone", type=Path)
@@ -42,12 +43,12 @@ ck.meta.base_revision = None
 if args.cpu_ple and device != "cuda":
     parser.error("--cpu-ple requires CUDA")
 if args.cpu_ple:
-    from reference_placement import place_on_cuda_with_host_ple
     tok, model = ck.load("cpu", LoadOptions(merge=False, backend="torch", attn="sdpa"))
     place_on_cuda_with_host_ple(model)
     model.device = device
 else:
     tok, model = ck.load(device, LoadOptions(merge=False, backend="torch"))
+placement = parameter_placement(model, device)
 out = args.output.open("x") if args.output else sys.stdout
 with torch.inference_mode(), args.cases.open() as stream:
     for index, line in enumerate(stream):
@@ -71,6 +72,6 @@ with torch.inference_mode(), args.cases.open() as stream:
             probs = dict(zip(q["keys"], p.float().tolist(), strict=True))
             answers[q["id"]] = ({"type": "noul", "noul": probs["true"]} if q["type"] == "noul"
                                 else {"type": q["type"], "probabilities": probs})
-        print(json.dumps({"case_id": case["id"], "seconds": elapsed, "device": device, "cpu_ple": args.cpu_ple,
+        print(json.dumps({"case_id": case["id"], "seconds": elapsed, **placement, "cpu_ple": args.cpu_ple,
                           "response": {"answers": answers, "usage": {"output_tokens": 0}},
                           "input_ids": enc["ids"]}), file=out, flush=True)

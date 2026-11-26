@@ -2,6 +2,16 @@
 import torch
 
 
+def parameter_placement(model, device):
+    placement = dict(device=device)
+    if device == "cuda":
+        size = sum(p.numel() * p.element_size() for p in model.parameters() if p.is_cuda)
+        if not size:
+            raise ValueError("reference model has no parameters on CUDA")
+        placement.update(device_name=torch.cuda.get_device_name(), cuda_parameter_bytes=size)
+    return placement
+
+
 def place_on_cuda_with_host_ple(model):
     matches = [(name, module) for name, module in model.named_modules()
                if name.endswith(".embed_tokens_per_layer") and isinstance(module, torch.nn.Embedding)]

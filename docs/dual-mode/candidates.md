@@ -19,7 +19,7 @@ The counts below come from the safetensors headers at the linked revisions. The 
 
 ## First implementation choice
 
-D1A E2B-it exposes both learned components separately and names the Google revision used in training. Its original runtime supplies the delimiter order, the hidden states required by the pointer and the calibration rule. That made it possible to build and exercise both paths with the existing llama.cpp scheduler. Chon adds a larger adapter. Strands v1 adds three composed seeds. ClassOne v1.1 permits exact head-only weight sharing on the text trunk. Its codebook and staged scoring require a different readout. The four matched reference runs below cover three public samples. The workspace CUDA qualification records the independently loaded two-process memory control alongside the hybrid.
+D1A E2B-it exposes both learned components separately and names the Google revision used in training. Its original runtime supplies the delimiter order, the hidden states required by the pointer and the calibration rule. That made it possible to build and exercise both paths with the existing llama.cpp scheduler. Chon adds a larger adapter. Strands v1 adds three composed seeds. ClassOne v1.1 permits exact head-only weight sharing on the text trunk. Its codebook and staged scoring require a different readout. The matched reference runs below cover three public samples. The workspace CUDA qualification records the independently loaded two-process memory control alongside the hybrid.
 
 ## Separate LoRA measurements
 
@@ -43,12 +43,13 @@ Both ClassOne shards passed their pinned LFS SHA-256 checks. After aligning the 
 
 ## Reference inference on the RTX 4070 Laptop GPU
 
-The four original runtimes received the same 108 inputs. Counts are correct choices against the dataset labels. Each runtime used BF16 with per-layer embeddings on the host.
+The original D1A, Chon and Strands runtimes and the published Jevling readout received the same 108 typed requests. Counts are correct choices against the dataset labels. Each runtime used BF16 with per-layer embeddings on the host.
 
 | Runtime | JevBench original (72) | Kev sample (24) | Strands generated sample (12) | Total (108) |
 |---|---:|---:|---:|---:|
 | D1A IT | 68 | 20 | 8 | 96 |
 | Chon | 68 | 16 | 10 | 94 |
+| Jevling BF16 | 68 | 15 | 7 | 90 |
 | Strands v1 | 68 | 16 | 11 | 95 |
 | Strands v2 | 70 | 15 | 11 | 96 |
 
@@ -70,6 +71,8 @@ See the workspace results in `audit/differentials/strands-v2-it.json` and `audit
 The verified BF16 checkpoint contains 1,951 tensors. The comparison with Google IT found 1,745 byte-identical tensors and 206 modified tensors. The other 60 Google tensors are absent from this export. Both the ordinary token embedding table and the per-layer embedding table match exactly. All 205 retained decoder attention/MLP projection weights changed, as did the final text normalization weight. Exact sharing covers 6,537,529,286 bytes (63.80% of Google IT). Storing the unmatched weights as published would add 3,671,067,648 bytes. See `audit/differentials/jevling-it.json` for each tensor.
 
 The published reader tokenizes the state and each question separately, reads the logits of answer letters at the last token of each question and applies softmax. The model card states that calibration at temperature 1.10 was folded into the final normalization. This changes a chat weight as well as the decision logits. [Jevling model card at the audited revision](https://huggingface.co/BricksDisplay/jevling-e2b-v1/blob/8257dcaeb8935488629d08f0418dedcdd18e3673/README.md)
+
+On the matched suite, the BF16 Jevling reader used 4,559,518,208 bytes of CUDA decoder parameters. Each of the 108 requests invoked the first text decoder layer once and produced zero output tokens. The runner follows the published segmented prompt, with string levels for scores and compact JSON for structured fields. It gathers logits at the answer position and applies softmax over the eligible single-token letters. The checkpoint already includes temperature in its final normalization. Result rows are in `benchmarks/cuda-jevling.jsonl`.
 
 ## Jeff-Gemma4-E2B v1.0
 
@@ -97,6 +100,8 @@ The pretrained D1A and sungwon1110 Gev training metadata name Google pretrained 
 ## Other scoring paths
 
 **Chon.** The HF reader uses the existing LM head at the final prompt position and gathers its answer-letter logits. It applies type-specific temperatures of 0.9928 for choice, 0.503 for yes/no and 0.8899 for score, followed by the configured post-calibration. For large choices, the pinned implementation handles at most 16 labels per group. A 32-option question needs two group scores followed by a score between the winners. A 255-option question needs 16 group scores and a final score between their winners. Group scores may share a batched forward call. The final probability is the group probability times the conditional probability within that group. [Pinned inference code](https://github.com/xoai/chon/blob/455e7b95853364a575253f8d960c9b04b51fe050/chon/infer.py)
+
+On the RTX with the unmerged Chon adapter, the first text decoder layer ran twice for both long-choice fixtures. The 32-way request used a batch of two 129-token rows, then one 44-token row. The 255-way request used a batch of sixteen 146-token rows, then one 140-token row. Both used zero output tokens. These are actual forward invocations recorded in `benchmarks/cuda-chon-long-options.jsonl`.
 
 **System One Open.** The public trainer supports attention-only LoRA on Q/K/V/output projections with alpha equal to twice the rank. The inference code extracts hidden rows at answer slots and projects them onto selected rows of the existing LM head. Its server calls that engine for typed requests. The repository reports 78.31% accuracy on its in-task panel and 74.16% on its held-out panel for the E2B run. These are publisher measurements. Repeating them requires the trained checkpoint on the publisher's Modal volume. [Inference implementation](https://github.com/mithalouni/system-one-open/blob/77f1f7cccf8aa752e0ed7edcc8d2094bac707bdc/s1/engine.py) · [Published evaluation](https://github.com/mithalouni/system-one-open/blob/77f1f7cccf8aa752e0ed7edcc8d2094bac707bdc/results/e2b-full.summary.json)
 
