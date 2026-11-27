@@ -1,0 +1,116 @@
+{
+  "split": "benchmarks/s1-bench/development.jsonl",
+  "context": 512,
+  "chunks": 8,
+  "scored_tokens": 2040,
+  "corpus_sha256": "04e637e8ab2b57ec548872aa20105bafaed23ac524a0c19f970d987f73d50796",
+  "models": {
+    "BF16": {
+      "model": "models/gemma/gemma-4-E2B-it-BF16.gguf",
+      "sha256": "1eafd61d010ce8ca09db38f370aadd64c6d792db269c365ad0d9ea2709701890",
+      "bytes": 9311305568,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 4384.87,
+      "perplexity": 44.0748
+    },
+    "Q8_0": {
+      "model": "models/gemma/gemma-4-E2B-it-Q8_0.gguf",
+      "sha256": "605d3c2647d7c58c1e4b5375ccb5702acf94c2611b4c8d4877812f8fdd32d053",
+      "bytes": 5048352864,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 2419.4,
+      "perplexity": 44.286534,
+      "mean_kl": 0.004029,
+      "kl_p99": 0.044586,
+      "top_token_percent": 97.549
+    },
+    "Q4_K_M": {
+      "model": "models/gemma/gemma-4-E2B-it-Q4_K_M.gguf",
+      "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+      "bytes": 3106738272,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1407.73,
+      "perplexity": 43.942009,
+      "mean_kl": 0.111373,
+      "kl_p99": 0.956182,
+      "top_token_percent": 87.108
+    },
+    "Q4_WSP": {
+      "model": "models/gemma/gemma-Q4_K_M-refit.gguf",
+      "sha256": "56099e16ea6e6f98355711ffd65277336e33eb2d7242d0d3727a3ac3091038a9",
+      "bytes": 3106738272,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1407.73,
+      "perplexity": 44.722303,
+      "mean_kl": 0.110579,
+      "kl_p99": 1.007041,
+      "top_token_percent": 87.157
+    },
+    "AUTO": {
+      "model": "models/q4v2/gemma-Q4-AUTO.gguf",
+      "sha256": "c32a500dc89f08edb901e0430a17dd97935e61633565b38b124e347e4b3753c2",
+      "bytes": 3106724928,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1687.73,
+      "perplexity": 43.930995,
+      "mean_kl": 0.026346,
+      "kl_p99": 0.296101,
+      "top_token_percent": 94.559
+    },
+    "M1": {
+      "model": "models/q4v2/gemma-Q4-M1.gguf",
+      "sha256": "bedd5e2e1636ab439c53848f3ea1fd32942f41d5838a0cb6d72feb74f7d43149",
+      "bytes": 3035824192,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1917.6,
+      "perplexity": 44.695518,
+      "mean_kl": 0.020803,
+      "kl_p99": 0.201166,
+      "top_token_percent": 95.294
+    },
+    "M2": {
+      "model": "models/q4v2/gemma-Q4-M2.gguf",
+      "sha256": "e2bdf7804e58bbcf39db9b8781e2254267c6eeb577c8a3a47e78d464657371ba",
+      "bytes": 3009118272,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1594.64,
+      "perplexity": 43.978607,
+      "mean_kl": 0.041726,
+      "kl_p99": 0.400906,
+      "top_token_percent": 93.186
+    },
+    "M3": {
+      "model": "models/q4v2/gemma-Q4-M3.gguf",
+      "sha256": "891795d0431a4a9518d9a6de2d3f279c485b5690e5dcd34b1707fd40ea1b6457",
+      "bytes": 2906689600,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1794.45,
+      "perplexity": 43.867128,
+      "mean_kl": 0.029494,
+      "kl_p99": 0.296654,
+      "top_token_percent": 93.824
+    },
+    "R0": {
+      "model": "models/q4v2/gemma-Q4-R0.gguf",
+      "sha256": "dd0754b5b392efd087255557d5ac6fa7ad2c684c4af0cb5370e99623a2a70af6",
+      "bytes": 3105521728,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1406.57,
+      "perplexity": 43.728048,
+      "mean_kl": 0.111567,
+      "kl_p99": 1.000651,
+      "top_token_percent": 86.863
+    },
+    "WSP11": {
+      "model": "models/q4v2/gemma-Q4-WSP11.gguf",
+      "sha256": "8b86c97f53ee0bc99be21435f950a502a49576f42038910af7b6b25d6e6fa23f",
+      "bytes": 3106738272,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1407.73,
+      "perplexity": 43.311174,
+      "mean_kl": 0.110063,
+      "kl_p99": 0.998549,
+      "top_token_percent": 86.863
+    }
+  }
+}

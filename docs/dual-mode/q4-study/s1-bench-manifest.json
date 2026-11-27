@@ -1,0 +1,74 @@
+{
+  "seed": "gemma-s1-bench-01",
+  "max_tokens": 6000,
+  "max_options": 64,
+  "excluded": [
+    "benchmarks/cuda-sync-9fa7a33/cases.jsonl",
+    "benchmarks/weight-space/development.jsonl",
+    "benchmarks/weight-space/final.jsonl"
+  ],
+  "inputs": {
+    "benchmarks/cuda-sync-9fa7a33/cases.jsonl": "66aecb8f55b4211b989952f802bdc48da4332acb5057bb4f07f2876a43c3ce57",
+    "reference/kev/evals/v7/decision-v7/test.jsonl": "cd7d129a84232e0c7a4e92b4840a6dfe14c8bb93c5d1904b526fa8c085325d2d",
+    "benchmarks/weight-space/development.jsonl": "efa2c3e44dc940e1521da089b3c5ecd2c81af4566671a2d8d935e835d19067a2",
+    "benchmarks/weight-space/final.jsonl": "ed906f7b2209d6ae4b30eede1503d2aeabb759a60f64af38d36642e85eee3e6b",
+    "reference/jevbench/datasets/public/easy.jsonl": "231df3c2c8e88a1a8c137ebe85de96ba70fabd330849098ac7b3c52c70b7172b",
+    "reference/jevbench/datasets/public/hard.jsonl": "89e9e6becb33ed88c1de7d42dcc87531b2fb64cfaef4e1986faf7c37b3f80ebb",
+    "reference/strands-decider/data/synthetic/adequacy_gen_eval.jsonl": "73015008d1f344177345bfda63e2191433ad608a297c5cbccc45c99b72c80c7a",
+    "reference/strands-decider/data/synthetic/flips_v20_eval.jsonl": "70ba374212b9f99a9acbd2a0caa6db78827842949ad1e962dba9538dface486a",
+    "reference/strands-decider/data/synthetic/generated_v16_eval.jsonl": "ef5f381a7b6298ee5dc32cd995384d08092413e140ecc5a4016ede40618d9f56",
+    "reference/kev/evals/hard-v1/test.jsonl": "246ee92234d33f8e3f10ac6e1542651531b128fd7cc66f3a9964589b77dfa22b",
+    "reference/kev/evals/documents-v1/test.jsonl": "742d04a1abc2207bd3e4f24b281f483cdc69238e4da747cbbc3774e836f2e557",
+    "reference/kev/evals/devtools-v1/test.jsonl": "2fb7c2a239fef923bcb62c0eee9d6884a608ce30e5e74a4e6b9082787679767f",
+    "reference/kev/evals/transfer-v2/test.jsonl": "96c06100b7e94772c4eddbd61b42c1a1a9d60911ddb2c23767c11c8980618dde",
+    "reference/kev/evals/public-pool-v6/test.jsonl": "ea63dfe433d05ce9548399ac770a87c6b427f47662bd68121f0091ac9119493a",
+    "reference/kev/evals/decision-v2/test.jsonl": "cd7d129a84232e0c7a4e92b4840a6dfe14c8bb93c5d1904b526fa8c085325d2d",
+    "reference/kev/evals/hard-v1/development.jsonl": "3cdbf12a6b7c3b70c73e8c39f2677127ea61ef32f0ea75b55a43556d884b2d98",
+    "reference/kev/evals/documents-v1/development.jsonl": "bfca7b41b0d8553b03f9781f48c942dfea368ce19b8508794316e555de8280f5",
+    "reference/kev/evals/devtools-v1/development.jsonl": "3df3aa83890c43db65ac73b5bb6e4fbb1466362fc1a25dbd383d4d2edd0a1fe6",
+    "reference/kev/evals/transfer-v2/development.jsonl": "02732ee2e662b7ec0c276f7f89ae29f44e7ce262ffac8e9c116c5bc82e5608b8",
+    "reference/kev/evals/public-pool-v6/development.jsonl": "0d3b60dc355b4101372449bed321d420eb69618ad400b184684e46be4c33ee77",
+    "reference/kev/evals/decision-v2/development.jsonl": "10e5a72102b844a167ade94c60cf4556cc63950b2ded17fb87bf96028cb557f1",
+    "reference/kev/evals/decision-v1/development.jsonl": "82adc559bdda908e54ef681bdc3e2ae28dfbe95e2f7873eac965c7c67797d10b",
+    "reference/kev/evals/public-pool-v4/development.jsonl": "1542b2def96f9c86510ea2976bbc68f878acef0c36aff4cd6ed19868c2d2349f",
+    "reference/kev/evals/public-pool-v5/development.jsonl": "1542b2def96f9c86510ea2976bbc68f878acef0c36aff4cd6ed19868c2d2349f",
+    "reference/kev/evals/transfer-v1/development.jsonl": "c8a325cd2e04b4b4831e53a4e3165dbeed21d1db8c4b4520c942f38b936c0636"
+  },
+  "splits": {
+    "test": {
+      "n": 1521,
+      "sha256": "fb1b6030884bd284e96737e037856d222ccabc438187ea813a8f0f8eb29d5331",
+      "by_suite": {
+        "jevbench-easy": 48,
+        "jevbench-hard": 111,
+        "kev-choice": 450,
+        "kev-noul": 250,
+        "kev-score": 100,
+        "strands-adequacy_gen_eval": 252,
+        "strands-flips_v20_eval": 10,
+        "strands-generated_v16_eval": 300
+      }
+    },
+    "development": {
+      "n": 400,
+      "sha256": "b26f0205b660bfe4076491174ffcaf57c60291f6068dd9a83b20bc7d346fc964",
+      "by_suite": {
+        "kev-choice": 150,
+        "kev-noul": 70,
+        "kev-score": 30,
+        "strands-adequacy_gen_eval": 50,
+        "strands-flips_v20_eval": 50,
+        "strands-generated_v16_eval": 50
+      }
+    },
+    "distill": {
+      "n": 3743,
+      "sha256": "afc82db8bff9e6349127392cf2abb90e07765abd1de06e78116da11c1f15e1d0",
+      "by_suite": {
+        "kev-choice": 2400,
+        "kev-noul": 1069,
+        "kev-score": 274
+      }
+    }
+  }
+}

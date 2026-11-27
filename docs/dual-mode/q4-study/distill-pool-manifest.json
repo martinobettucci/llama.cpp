@@ -1,0 +1,100 @@
+{
+  "seed": "gemma-s1-distill-02",
+  "max_tokens": 6000,
+  "bins": [
+    {
+      "low": 0,
+      "high": 256,
+      "quota": 1200
+    },
+    {
+      "low": 256,
+      "high": 1024,
+      "quota": 1800
+    },
+    {
+      "low": 1024,
+      "high": 2048,
+      "quota": 1800
+    },
+    {
+      "low": 2048,
+      "high": 6001,
+      "quota": 1200
+    }
+  ],
+  "shortfall": {
+    "2048-6001": 753
+  },
+  "cases": 5247,
+  "frozen_states": 2509,
+  "frozen_groups": 2425,
+  "median_tokens": 385,
+  "share_over_1536": 0.26396035829998094,
+  "by_suite": {
+    "kev-choice": 1510,
+    "kev-noul": 1241,
+    "kev-score": 432,
+    "strands-adequacy_gen": 360,
+    "strands-flips_v20": 200,
+    "strands-generated_v16": 635,
+    "strands-generated_v18": 634,
+    "strands-generated_v18_eval": 235
+  },
+  "by_kind": {
+    "noul": 2270,
+    "choice": 2545,
+    "score": 432
+  },
+  "by_bin": {
+    "0-256": 1200,
+    "256-1024": 1800,
+    "1024-2048": 1800,
+    "2048-6001": 447
+  },
+  "sha256": "8c82f2aedb3b8204f9de9ab6bb97e4a1f7a5c40c394a89c3beb969a6727c471a",
+  "inputs": {
+    "benchmarks/s1-bench/test.jsonl": "fb1b6030884bd284e96737e037856d222ccabc438187ea813a8f0f8eb29d5331",
+    "benchmarks/s1-bench/development.jsonl": "b26f0205b660bfe4076491174ffcaf57c60291f6068dd9a83b20bc7d346fc964",
+    "benchmarks/cuda-sync-9fa7a33/cases.jsonl": "66aecb8f55b4211b989952f802bdc48da4332acb5057bb4f07f2876a43c3ce57",
+    "reference/kev/evals/v7/decision-v7/test.jsonl": "cd7d129a84232e0c7a4e92b4840a6dfe14c8bb93c5d1904b526fa8c085325d2d",
+    "benchmarks/weight-space/development.jsonl": "efa2c3e44dc940e1521da089b3c5ecd2c81af4566671a2d8d935e835d19067a2",
+    "benchmarks/weight-space/final.jsonl": "ed906f7b2209d6ae4b30eede1503d2aeabb759a60f64af38d36642e85eee3e6b",
+    "reference/strands-decider/data/synthetic/adequacy_gen.jsonl": "afbf3dc3504563206bc7772b0de5dc3a0ae41541d9f6ed0a6ee4efd6daa2885e",
+    "reference/strands-decider/data/synthetic/flips_v20.jsonl": "f93ce7a861edf28a927386220a43d6a90f08a3d8f8a7e7909432854b9463329c",
+    "reference/strands-decider/data/synthetic/generated_v16.jsonl": "3848f299d051121496279309d06f21c1d56dde2ee215ea920925c1d0bab89f93",
+    "reference/strands-decider/data/synthetic/generated_v18.jsonl": "0ed447998a340cf93d504afaac246b80bc394a26f660d7900f5b83896059c5d5",
+    "reference/strands-decider/data/synthetic/generated_v18_eval.jsonl": "7d9164116952acc0920c217a5286ed91ac800ee1e25224104a238a454548066f",
+    "reference/kev/evals/decision-v1/train.jsonl": "a9191aefbf3c158021cb9a27221760284153da6138b7d960f719be7f38eae35b",
+    "reference/kev/evals/decision-v2/train.jsonl": "06aa8aa3b50a093fd24eb6899ef83159da94c669f1d6b0b90d9b1a1c083451d9",
+    "reference/kev/evals/devtools-v1/train.jsonl": "587682c145cbbc0c8c990e9d649da7b972853a9eaaef71e9b7b0fa18163b962c",
+    "reference/kev/evals/transfer-v1/train.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reference/kev/evals/transfer-v2/train.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reference/kev/evals/decision-v1/calibration.jsonl": "b153a78d946dc87cb1c64bbc5c07baf5b0f5c17ede4a38e24918f1309434b1f4",
+    "reference/kev/evals/decision-v2/calibration.jsonl": "a41dc98443d1dd168e8d4325c37e462b4a863543f0f4bf009033fff528e8ef41",
+    "reference/kev/evals/public-pool-v4/calibration.jsonl": "820160ceb5332c3f964e9e4b61c9a55876e69358fe3a127a2370d8bf8d548fa4",
+    "reference/kev/evals/public-pool-v5/calibration.jsonl": "f991de65c76db4eace300269daed4dda373a6795a41e2215ee5f38470414891a",
+    "reference/kev/evals/public-pool-v6/calibration.jsonl": "bb43a590d115bc559b56dc8a40b441b490d4bc87d99cbe344c66c3a44dcc1f51",
+    "reference/kev/evals/transfer-v1/calibration.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reference/kev/evals/transfer-v2/calibration.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reference/kev/evals/decision-v1/test.jsonl": "ee81c59634915e32b7da880912c5b1dcfd1ee0bbeb2221ab703158c486452be5",
+    "reference/kev/evals/public-pool-v4/test.jsonl": "34b527ea42bfcf23c321fac642118e50434c54fa5756a208dc7dccfa98586613",
+    "reference/kev/evals/public-pool-v5/test.jsonl": "34b527ea42bfcf23c321fac642118e50434c54fa5756a208dc7dccfa98586613",
+    "reference/kev/evals/transfer-v1/test.jsonl": "63d51ef4d81320b24c8208ffa4b493800931c3989a1a3f1d3bc5d15f6d075be3",
+    "reference/kev/evals/decision-v1/development.jsonl": "82adc559bdda908e54ef681bdc3e2ae28dfbe95e2f7873eac965c7c67797d10b",
+    "reference/kev/evals/decision-v2/development.jsonl": "10e5a72102b844a167ade94c60cf4556cc63950b2ded17fb87bf96028cb557f1",
+    "reference/kev/evals/devtools-v1/development.jsonl": "3df3aa83890c43db65ac73b5bb6e4fbb1466362fc1a25dbd383d4d2edd0a1fe6",
+    "reference/kev/evals/documents-v1/development.jsonl": "bfca7b41b0d8553b03f9781f48c942dfea368ce19b8508794316e555de8280f5",
+    "reference/kev/evals/hard-v1/development.jsonl": "3cdbf12a6b7c3b70c73e8c39f2677127ea61ef32f0ea75b55a43556d884b2d98",
+    "reference/kev/evals/public-pool-v4/development.jsonl": "1542b2def96f9c86510ea2976bbc68f878acef0c36aff4cd6ed19868c2d2349f",
+    "reference/kev/evals/public-pool-v5/development.jsonl": "1542b2def96f9c86510ea2976bbc68f878acef0c36aff4cd6ed19868c2d2349f",
+    "reference/kev/evals/public-pool-v6/development.jsonl": "0d3b60dc355b4101372449bed321d420eb69618ad400b184684e46be4c33ee77",
+    "reference/kev/evals/transfer-v1/development.jsonl": "c8a325cd2e04b4b4831e53a4e3165dbeed21d1db8c4b4520c942f38b936c0636",
+    "reference/kev/evals/transfer-v2/development.jsonl": "02732ee2e662b7ec0c276f7f89ae29f44e7ce262ffac8e9c116c5bc82e5608b8",
+    "reference/kev/evals/round4/longstate-v1/development.jsonl": "efb8c47995d5146a58f1b562f55884b0a2166fef611e3dab8085f0031a051c4b",
+    "reference/kev/evals/round5/longstate-v2/development.jsonl": "4c03830a64479b9470fffee0b2e7da979dffa1a2c531126bd53047841c41046b",
+    "reference/kev/evals/round4/longstate-v1/train_control.jsonl": "84400162aabe930bdae177c81dafee0d289bd5de2e312640b990ff0342f13767",
+    "reference/kev/evals/round5/longstate-v2/train_control.jsonl": "87ca83e692c46eed7184a06efcdf754a590c267fb14d9af4cc80af1b676f7e99",
+    "reference/jevbench/datasets/public/original.jsonl": "5c2414edb3006b8bfcb70fda433f0f9ca015759433849f8d3104328a1f7c4180"
+  }
+}

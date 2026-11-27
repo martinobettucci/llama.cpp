@@ -1,0 +1,801 @@
+{
+  "split": "development",
+  "n": 400,
+  "reference_accuracy": 0.685,
+  "variants": {
+    "AUTO": {
+      "accuracy": 0.6825,
+      "agreement": 0.975,
+      "mean_kl": 0.0024784228501521476,
+      "kl_p99": 0.02487964714978895,
+      "max_dp": 0.1305155874337151,
+      "brier": 0.4506785833042624,
+      "ece": 0.10550616119083661,
+      "accuracy_vs_Q8_0": [
+        -0.0075,
+        -0.0225,
+        0.0075
+      ],
+      "agreement_vs_Q8_0": [
+        -0.02,
+        -0.035,
+        -0.0075
+      ],
+      "accuracy_vs_Q4_K_M": [
+        0.0175,
+        -0.0025,
+        0.03756250000000023
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.025,
+        0.0025,
+        0.0475
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.7333333333333333,
+          "agreement": 0.96,
+          "mean_kl": 0.0021632816528396213
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.8,
+          "agreement": 0.9857142857142858,
+          "mean_kl": 0.001740024511475838
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.5666666666666667,
+          "agreement": 0.9666666666666667,
+          "mean_kl": 0.002068764805502858
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 1.0,
+          "mean_kl": 0.0015145274665225603
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.66,
+          "agreement": 0.98,
+          "mean_kl": 0.003459562989061338
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.58,
+          "agreement": 0.98,
+          "mean_kl": 0.004686154187746532
+        }
+      },
+      "generation": {
+        "mean_kl": 0.026346,
+        "kl_p99": 0.296101,
+        "top_token_percent": 94.559,
+        "perplexity": 43.930995,
+        "bytes": 3106724928
+      }
+    },
+    "BF16": {
+      "accuracy": 0.685,
+      "agreement": 0.995,
+      "mean_kl": 0.0002607766992824695,
+      "kl_p99": 0.003632211532108476,
+      "max_dp": 0.05916579930040111,
+      "brier": 0.447715251291324,
+      "ece": 0.11478390303303024,
+      "accuracy_vs_Q8_0": [
+        -0.005,
+        -0.0125,
+        0.0
+      ],
+      "agreement_vs_Q8_0": [
+        0.0,
+        -0.0075,
+        0.0075
+      ],
+      "accuracy_vs_Q4_K_M": [
+        0.02,
+        -0.0025,
+        0.0425
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.045,
+        0.025,
+        0.0675
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.7333333333333333,
+          "agreement": 0.9933333333333333,
+          "mean_kl": 0.00019569021575041774
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.7857142857142857,
+          "agreement": 1.0,
+          "mean_kl": 0.00011147244681549467
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.6,
+          "agreement": 1.0,
+          "mean_kl": 8.684874089730212e-05
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 1.0,
+          "mean_kl": 0.00011080543939420556
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.68,
+          "agreement": 1.0,
+          "mean_kl": 0.0003334318981753869
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.58,
+          "agreement": 0.98,
+          "mean_kl": 0.0008467349393588361
+        }
+      },
+      "generation": {
+        "mean_kl": null,
+        "kl_p99": null,
+        "top_token_percent": null,
+        "perplexity": 44.0748,
+        "bytes": 9311305568
+      }
+    },
+    "M1": {
+      "accuracy": 0.6875,
+      "agreement": 0.9875,
+      "mean_kl": 0.002110450576709818,
+      "kl_p99": 0.030903030054210464,
+      "max_dp": 0.14885728235391005,
+      "brier": 0.45082496768338415,
+      "ece": 0.11078565616497743,
+      "accuracy_vs_Q8_0": [
+        -0.0025,
+        -0.0125,
+        0.005
+      ],
+      "agreement_vs_Q8_0": [
+        -0.0075,
+        -0.0175,
+        0.0
+      ],
+      "accuracy_vs_Q4_K_M": [
+        0.0225,
+        0.0,
+        0.045
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.0375,
+        0.015,
+        0.06
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.7466666666666667,
+          "agreement": 0.98,
+          "mean_kl": 0.002594263427661549
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.7857142857142857,
+          "agreement": 1.0,
+          "mean_kl": 0.0006448541851240369
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.5666666666666667,
+          "agreement": 0.9666666666666667,
+          "mean_kl": 0.0009029969388622493
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 1.0,
+          "mean_kl": 0.0018498690744034366
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.68,
+          "agreement": 1.0,
+          "mean_kl": 0.0038432580334068845
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.58,
+          "agreement": 0.98,
+          "mean_kl": 0.001963093200392579
+        }
+      },
+      "generation": {
+        "mean_kl": 0.020803,
+        "kl_p99": 0.201166,
+        "top_token_percent": 95.294,
+        "perplexity": 44.695518,
+        "bytes": 3035824192
+      }
+    },
+    "M1+DISTILLED": {
+      "accuracy": 0.6925,
+      "agreement": 0.985,
+      "mean_kl": 0.0020422693456161713,
+      "kl_p99": 0.028766886128030852,
+      "max_dp": 0.13051834803756868,
+      "brier": 0.4511429929354182,
+      "ece": 0.10706185702740693,
+      "accuracy_vs_Q8_0": [
+        0.0025,
+        -0.005,
+        0.01
+      ],
+      "agreement_vs_Q8_0": [
+        -0.01,
+        -0.02,
+        -0.0025
+      ],
+      "accuracy_vs_Q4_K_M": [
+        0.0275,
+        0.005,
+        0.05
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.035,
+        0.0125,
+        0.06
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.7466666666666667,
+          "agreement": 0.9733333333333334,
+          "mean_kl": 0.0024090496886460403
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.7857142857142857,
+          "agreement": 1.0,
+          "mean_kl": 0.0006604684955065477
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.6,
+          "agreement": 0.9333333333333333,
+          "mean_kl": 0.0009942223262999158
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 1.0,
+          "mean_kl": 0.0016640195736905552
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.68,
+          "agreement": 1.0,
+          "mean_kl": 0.003675528258376567
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.6,
+          "agreement": 1.0,
+          "mean_kl": 0.002250268577435007
+        }
+      },
+      "generation": {
+        "mean_kl": 0.020803,
+        "kl_p99": 0.201166,
+        "top_token_percent": 95.294,
+        "perplexity": 44.695518,
+        "bytes": 3035824192
+      }
+    },
+    "M2": {
+      "accuracy": 0.6775,
+      "agreement": 0.9825,
+      "mean_kl": 0.005225511234876268,
+      "kl_p99": 0.06277443246782702,
+      "max_dp": 0.24775159112764145,
+      "brier": 0.45201889777217674,
+      "ece": 0.11142187021570187,
+      "accuracy_vs_Q8_0": [
+        -0.0125,
+        -0.025,
+        0.0
+      ],
+      "agreement_vs_Q8_0": [
+        -0.0125,
+        -0.025,
+        0.0
+      ],
+      "accuracy_vs_Q4_K_M": [
+        0.0125,
+        -0.0125,
+        0.035
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.0325,
+        0.01,
+        0.0575
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.7333333333333333,
+          "agreement": 0.98,
+          "mean_kl": 0.003163925219400101
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.7857142857142857,
+          "agreement": 1.0,
+          "mean_kl": 0.004086732472790854
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.5666666666666667,
+          "agreement": 0.9666666666666667,
+          "mean_kl": 0.0033996333030501934
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 1.0,
+          "mean_kl": 0.0027860424908290682
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.66,
+          "agreement": 0.98,
+          "mean_kl": 0.012978942921953885
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 0.96,
+          "mean_kl": 0.008786123364289572
+        }
+      },
+      "generation": {
+        "mean_kl": 0.041726,
+        "kl_p99": 0.400906,
+        "top_token_percent": 93.186,
+        "perplexity": 43.978607,
+        "bytes": 3009118272
+      }
+    },
+    "M3": {
+      "accuracy": 0.69,
+      "agreement": 0.99,
+      "mean_kl": 0.0024979411786342433,
+      "kl_p99": 0.0333619579961863,
+      "max_dp": 0.15997564189846847,
+      "brier": 0.44857203076637125,
+      "ece": 0.10589880065853194,
+      "accuracy_vs_Q8_0": [
+        0.0,
+        -0.01,
+        0.01
+      ],
+      "agreement_vs_Q8_0": [
+        -0.005,
+        -0.015,
+        0.005
+      ],
+      "accuracy_vs_Q4_K_M": [
+        0.025,
+        0.0025,
+        0.0475
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.04,
+        0.0175,
+        0.0625
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.74,
+          "agreement": 0.9866666666666667,
+          "mean_kl": 0.003265318482690985
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.8,
+          "agreement": 0.9857142857142858,
+          "mean_kl": 0.0010640236479128363
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.5666666666666667,
+          "agreement": 0.9666666666666667,
+          "mean_kl": 0.0007253216201508181
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 1.0,
+          "mean_kl": 0.002603184404017296
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.68,
+          "agreement": 1.0,
+          "mean_kl": 0.003103564886476306
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.6,
+          "agreement": 1.0,
+          "mean_kl": 0.0025559986113389273
+        }
+      },
+      "generation": {
+        "mean_kl": 0.029494,
+        "kl_p99": 0.296654,
+        "top_token_percent": 93.824,
+        "perplexity": 43.867128,
+        "bytes": 2906689600
+      }
+    },
+    "Q4_K_M": {
+      "accuracy": 0.665,
+      "agreement": 0.95,
+      "mean_kl": 0.019061311311658523,
+      "kl_p99": 0.1673876186180337,
+      "max_dp": 0.8415482701704985,
+      "brier": 0.45642492033163845,
+      "ece": 0.12336302263963678,
+      "accuracy_vs_Q8_0": [
+        -0.025,
+        -0.0475,
+        -0.0025
+      ],
+      "agreement_vs_Q8_0": [
+        -0.045,
+        -0.06756249999999998,
+        -0.0225
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.7466666666666667,
+          "agreement": 0.9666666666666667,
+          "mean_kl": 0.011534126415152538
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.7571428571428571,
+          "agreement": 0.9714285714285714,
+          "mean_kl": 0.006570207044317418
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.5333333333333333,
+          "agreement": 0.9333333333333333,
+          "mean_kl": 0.015895781938247575
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 0.96,
+          "mean_kl": 0.009348833743592995
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.6,
+          "agreement": 0.92,
+          "mean_kl": 0.06151916405423185
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.54,
+          "agreement": 0.9,
+          "mean_kl": 0.028284354424992803
+        }
+      },
+      "generation": {
+        "mean_kl": 0.111373,
+        "kl_p99": 0.956182,
+        "top_token_percent": 87.108,
+        "perplexity": 43.942009,
+        "bytes": 3106738272
+      }
+    },
+    "Q4_WSP": {
+      "accuracy": 0.6675,
+      "agreement": 0.9525,
+      "mean_kl": 0.017723038266390014,
+      "kl_p99": 0.15872605287662617,
+      "max_dp": 0.7302051904416103,
+      "brier": 0.45607073950026894,
+      "ece": 0.11877069677858995,
+      "accuracy_vs_Q8_0": [
+        -0.0225,
+        -0.045,
+        0.0
+      ],
+      "agreement_vs_Q8_0": [
+        -0.0425,
+        -0.065,
+        -0.02
+      ],
+      "accuracy_vs_Q4_K_M": [
+        0.0025,
+        -0.01,
+        0.015
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.0025,
+        -0.01,
+        0.015
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.7466666666666667,
+          "agreement": 0.9666666666666667,
+          "mean_kl": 0.011449609242764275
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.7714285714285715,
+          "agreement": 0.9857142857142858,
+          "mean_kl": 0.007133191977537255
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.5333333333333333,
+          "agreement": 0.9333333333333333,
+          "mean_kl": 0.014952502379652554
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.54,
+          "agreement": 0.98,
+          "mean_kl": 0.008478235781710175
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.6,
+          "agreement": 0.88,
+          "mean_kl": 0.05352937303756499
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 0.92,
+          "mean_kl": 0.02646989938720843
+        }
+      },
+      "generation": {
+        "mean_kl": 0.110579,
+        "kl_p99": 1.007041,
+        "top_token_percent": 87.157,
+        "perplexity": 44.722303,
+        "bytes": 3106738272
+      }
+    },
+    "Q8_0": {
+      "accuracy": 0.69,
+      "agreement": 0.995,
+      "mean_kl": 0.0008484208587266148,
+      "kl_p99": 0.013692492780039886,
+      "max_dp": 0.08682512081639326,
+      "brier": 0.44769965730580524,
+      "ece": 0.12030309747061887,
+      "accuracy_vs_Q4_K_M": [
+        0.025,
+        0.0025,
+        0.0475
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.045,
+        0.0225,
+        0.06756250000000023
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.74,
+          "agreement": 0.9866666666666667,
+          "mean_kl": 0.0007391650608650395
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.7857142857142857,
+          "agreement": 1.0,
+          "mean_kl": 0.0004086289258013293
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.6,
+          "agreement": 1.0,
+          "mean_kl": 0.00040653189706803597
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 1.0,
+          "mean_kl": 0.0006894840650441111
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.68,
+          "agreement": 1.0,
+          "mean_kl": 0.0012709786467130129
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.6,
+          "agreement": 1.0,
+          "mean_kl": 0.0017934093410979929
+        }
+      },
+      "generation": {
+        "mean_kl": 0.004029,
+        "kl_p99": 0.044586,
+        "top_token_percent": 97.549,
+        "perplexity": 44.286534,
+        "bytes": 5048352864
+      }
+    },
+    "R0": {
+      "accuracy": 0.67,
+      "agreement": 0.95,
+      "mean_kl": 0.01870234579808741,
+      "kl_p99": 0.15377263332286858,
+      "max_dp": 0.7679636794599636,
+      "brier": 0.4553211276432129,
+      "ece": 0.12525934537926559,
+      "accuracy_vs_Q8_0": [
+        -0.02,
+        -0.0425,
+        0.0025
+      ],
+      "agreement_vs_Q8_0": [
+        -0.045,
+        -0.0675,
+        -0.0225
+      ],
+      "accuracy_vs_Q4_K_M": [
+        0.005,
+        -0.005,
+        0.015
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.0,
+        -0.01,
+        0.01
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.7466666666666667,
+          "agreement": 0.9666666666666667,
+          "mean_kl": 0.011580417317486689
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.7714285714285715,
+          "agreement": 0.9857142857142858,
+          "mean_kl": 0.006631222894022195
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.5333333333333333,
+          "agreement": 0.9333333333333333,
+          "mean_kl": 0.01536438830478265
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 0.96,
+          "mean_kl": 0.00960217238305869
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.6,
+          "agreement": 0.88,
+          "mean_kl": 0.05847194617073186
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.56,
+          "agreement": 0.92,
+          "mean_kl": 0.02830105084394803
+        }
+      },
+      "generation": {
+        "mean_kl": 0.111567,
+        "kl_p99": 1.000651,
+        "top_token_percent": 86.863,
+        "perplexity": 43.728048,
+        "bytes": 3105521728
+      }
+    },
+    "WSP11": {
+      "accuracy": 0.6675,
+      "agreement": 0.9525,
+      "mean_kl": 0.018683149507033328,
+      "kl_p99": 0.15864522028090564,
+      "max_dp": 0.8123916277580713,
+      "brier": 0.45649269131389597,
+      "ece": 0.11648327927711094,
+      "accuracy_vs_Q8_0": [
+        -0.0225,
+        -0.045,
+        0.0
+      ],
+      "agreement_vs_Q8_0": [
+        -0.0425,
+        -0.065,
+        -0.02243749999999977
+      ],
+      "accuracy_vs_Q4_K_M": [
+        0.0025,
+        -0.0075,
+        0.0125
+      ],
+      "agreement_vs_Q4_K_M": [
+        0.0025,
+        -0.0075,
+        0.0125
+      ],
+      "by_suite": {
+        "kev-choice": {
+          "n": 150,
+          "accuracy": 0.7466666666666667,
+          "agreement": 0.9666666666666667,
+          "mean_kl": 0.011140274375300106
+        },
+        "kev-noul": {
+          "n": 70,
+          "accuracy": 0.7714285714285715,
+          "agreement": 0.9857142857142858,
+          "mean_kl": 0.007020920791514977
+        },
+        "kev-score": {
+          "n": 30,
+          "accuracy": 0.5333333333333333,
+          "agreement": 0.9333333333333333,
+          "mean_kl": 0.016819391917882634
+        },
+        "strands-adequacy_gen_eval": {
+          "n": 50,
+          "accuracy": 0.54,
+          "agreement": 0.98,
+          "mean_kl": 0.00958885241294306
+        },
+        "strands-flips_v20_eval": {
+          "n": 50,
+          "accuracy": 0.64,
+          "agreement": 0.88,
+          "mean_kl": 0.05817474816662902
+        },
+        "strands-generated_v16_eval": {
+          "n": 50,
+          "accuracy": 0.52,
+          "agreement": 0.92,
+          "mean_kl": 0.02835984809194366
+        }
+      },
+      "generation": {
+        "mean_kl": 0.110063,
+        "kl_p99": 0.998549,
+        "top_token_percent": 86.863,
+        "perplexity": 43.311174,
+        "bytes": 3106738272
+      }
+    }
+  }
+}

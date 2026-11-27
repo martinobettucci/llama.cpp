@@ -1,0 +1,35 @@
+{
+  "budget": 3106738272,
+  "variants": {
+    "gemma-Q4-AUTO.gguf": {
+      "bytes": 3106724928,
+      "within_budget": true,
+      "sha256": "c32a500dc89f08edb901e0430a17dd97935e61633565b38b124e347e4b3753c2"
+    },
+    "gemma-Q4-M1.gguf": {
+      "bytes": 3035824192,
+      "within_budget": true,
+      "sha256": "bedd5e2e1636ab439c53848f3ea1fd32942f41d5838a0cb6d72feb74f7d43149"
+    },
+    "gemma-Q4-M2.gguf": {
+      "bytes": 3009118272,
+      "within_budget": true,
+      "sha256": "e2bdf7804e58bbcf39db9b8781e2254267c6eeb577c8a3a47e78d464657371ba"
+    },
+    "gemma-Q4-M3.gguf": {
+      "bytes": 2906689600,
+      "within_budget": true,
+      "sha256": "891795d0431a4a9518d9a6de2d3f279c485b5690e5dcd34b1707fd40ea1b6457"
+    },
+    "gemma-Q4-R0.gguf": {
+      "bytes": 3105521728,
+      "within_budget": true,
+      "sha256": "dd0754b5b392efd087255557d5ac6fa7ad2c684c4af0cb5370e99623a2a70af6"
+    },
+    "gemma-Q4-WSP11.gguf": {
+      "bytes": 3106738272,
+      "within_budget": true,
+      "sha256": "8b86c97f53ee0bc99be21435f950a502a49576f42038910af7b6b25d6e6fa23f"
+    }
+  }
+}
