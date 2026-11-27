@@ -13,6 +13,7 @@
     "685edef66ca3e6a59ff4a7df936aa003dca076c4e6bf0c47db3c45eadb757188": "gemma-4-E2B-it-Q4_1.gguf",
     "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8": "gemma-4-E2B-it-Q4_K_M.gguf",
     "56099e16ea6e6f98355711ffd65277336e33eb2d7242d0d3727a3ac3091038a9": "gemma-Q4_K_M-refit.gguf",
+    "bedd5e2e1636ab439c53848f3ea1fd32942f41d5838a0cb6d72feb74f7d43149": "gemma-4-E2B-it-Q4_M1.gguf",
     "96ee1ee1d562be52dbbc4c12694ed67de8c6ae09451d420fed7d067e552c25cb": "gemma-4-E2B-it-Q4_K_S.gguf",
     "90293b8cdaf9c973012bf4df8a1e92bde7d74ad66a4fe56cf905ccd563d660c5": "gemma-4-E2B-it-Q5_K_M.gguf",
     "59ee07249d5cfebc1a48e91d0708749aa5db30ad9cf2ce20b2844712a863a954": "gemma-4-E2B-it-Q5_K_S.gguf",

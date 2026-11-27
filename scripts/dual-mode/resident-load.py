@@ -215,7 +215,7 @@ def main():
         cmd.extend(["-ot", r"^per_layer_token_embd\.weight$=CUDA0"])
     report = dict(command=cmd, spawn=CLOCK(), waves=args.waves, idle_seconds=args.idle_seconds,
                   gpu=subprocess.check_output(["nvidia-smi", "--query-gpu=name,uuid", "--format=csv,noheader"], text=True).strip())
-    report["model"] = str(Path(os.environ.get("DUAL_MODE_MODEL", args.bundle/"gemma-Q4_K_M-refit.gguf")).resolve())
+    report["model"] = str(Path(os.environ.get("DUAL_MODE_MODEL", args.bundle/"gemma-4-E2B-it-Q4_M1.gguf")).resolve())
     report["decision_config"] = str(Path(os.environ.get("DUAL_MODE_CONFIG", args.bundle/"decision-config.json")).resolve())
     with (args.output/"server.log").open("w") as log:
         proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)

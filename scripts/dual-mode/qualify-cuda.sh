@@ -17,6 +17,7 @@ baseline=$baseline_dir/build/bin/test-dual-mode
 bundle=models/d1a
 q8=models/gemma/gemma-4-E2B-it-Q8_0.gguf
 wsp=models/gemma/gemma-Q4_K_M-refit.gguf
+m1=models/gemma/gemma-4-E2B-it-Q4_M1.gguf
 bf16=models/gemma/gemma-4-E2B-it-BF16.gguf
 export HF_HUB_OFFLINE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
 export LD_LIBRARY_PATH="$root/tools-local/cuda-12.4/lib"
@@ -35,7 +36,7 @@ case_digest=$("$py" -c 'import json,sys; print(json.load(open(sys.argv[1]))["cas
 printf '%s  %s\n' "$case_digest" "$cases" | run sha256sum --check
 run "$py" "$scripts/reference.py" models/gemma "$bundle" "$cases" --device cuda --cpu-ple \
     --trace "$out/reference-trace" --output "$ref"
-for quant in BF16 Q8_0 Q6_K Q5_K_M Q4_K_M Q4_WSP; do
+for quant in BF16 Q8_0 Q6_K Q5_K_M Q4_K_M Q4_WSP Q4_M1; do
     model="models/gemma/gemma-4-E2B-it-$quant.gguf"
     if [[ $quant == Q4_WSP ]]; then model=$wsp; fi
     run "$py" "$scripts/evaluate.py" "$bin/test-dual-mode" "$model" \
@@ -59,12 +60,12 @@ run "$py" "$scripts/compare-trace.py" "$out/native-trace" "$bundle" --reference 
 
 run env PYTHONPATH="$root/reference/d1a/clients/python" "$py" "$scripts/check-http.py" \
     "$bin/llama-server" "$q8" "$bundle" "$out/http" --d1a-sdk --stream-concurrency --llm-only
-# Q8 is the parity reference; Q4 WSP is the default backbone of the distribution.
+# Q8 is the parity reference; Q4 M1 is the default backbone of the distribution.
 run env PYTHONPATH="$root/reference/d1a/clients/python" "$py" "$scripts/check-http.py" \
-    "$bin/llama-server" "$wsp" "$bundle" "$out/Q4_WSP-http" --d1a-sdk --stream-concurrency --llm-only
-for model in "$q8" "$wsp"; do
+    "$bin/llama-server" "$m1" "$bundle" "$out/Q4_M1-http" --d1a-sdk --stream-concurrency --llm-only
+for model in "$q8" "$m1"; do
     stress="$out/stress.jsonl"
-    if [[ $model == "$wsp" ]]; then stress="$out/Q4_WSP-stress.jsonl"; fi
+    if [[ $model == "$m1" ]]; then stress="$out/Q4_M1-stress.jsonl"; fi
     run "$bin/test-dual-mode" --stress 8 -m "$model" --decision-adapter "$bundle/adapter-f32.gguf" \
         --decision-head "$bundle/head-f32.gguf" --decision-config "$bundle/decision-config.json" \
         -c 2048 -np 2 -b 256 -ub 128 -t 2 --threads-batch 2 --device CUDA0 -ngl 99 --jinja --reasoning off \

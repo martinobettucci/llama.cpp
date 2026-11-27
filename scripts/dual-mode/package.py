@@ -12,7 +12,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ENGINE = HERE.parents[1]
 UPSTREAM = "9fa7a33cbbba2400eeb773a475038bc49e4dbe16"
-QUANTS = ["Q4_WSP", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0", "BF16"]
+QUANTS = ["Q4_M1", "Q4_WSP", "Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0", "BF16"]
 
 
 def backbone_name(quant):
@@ -21,6 +21,10 @@ def backbone_name(quant):
 
 
 def backbone_note(quant):
+    if quant == "Q4_M1":
+        return ("a Q4_K_M-sized requantization of Google's BF16 backbone with Unsloth's importance matrix and the tensor types "
+                "of `engine/scripts/dual-mode/q4-m1.types` (per-layer table Q3_K, attention Q8_0, FFN Q6_K), built by "
+                "`engine/scripts/dual-mode/make-q4-m1.sh`")
     if quant == "Q4_WSP":
         return ("a copy of Unsloth's Q4_K_M conversion of Google's backbone whose Q4_K block scales were refitted "
                 "to the BF16 weights by `engine/scripts/dual-mode/refit-q4.py`, with integer codes and file size unchanged")
@@ -61,7 +65,7 @@ def add_qualification(directory, stage, quant, backbone_sha):
             "precision comparisons, measured host and device memory and numerical acceptance checks.")
 
 
-def assemble(workspace, stage, quant, with_mmproj, qualification=None, also=()):
+def assemble(workspace, stage, quant, with_mmproj, qualification=None, also=(), notes=None):
     if git("status", "--porcelain", "--untracked-files=normal"):
         raise ValueError("commit the intended fork source before packaging")
     subprocess.run(["git", "-C", ENGINE, "merge-base", "--is-ancestor", UPSTREAM, "HEAD"], check=True)
@@ -95,6 +99,7 @@ def assemble(workspace, stage, quant, with_mmproj, qualification=None, also=()):
         variants = ("The same adapter, head and `decision-config.json` also accept these backbones. "
                     "Pass the file name to `-m` in place of the default.\n\n"
                     f"| Variant | Backbone for `-m` |\n|---|---|\n| **{quant} (default)** | `{base.name}` |\n{rows}")
+    extra = notes.read_text().strip() + "\n" if notes else ""
     commit = git("rev-parse", "HEAD")
     subprocess.run(["git", "-C", ENGINE, "archive", "--format=tar.gz", "--prefix=engine/",
                     "-o", stage / "inference-source.tar.gz", commit], check=True)
@@ -143,6 +148,7 @@ Send chat requests to `/v1/chat/completions`. The decision example uses the stat
 curl -sS -H 'Content-Type: application/json' --data-binary @engine/examples/dual-mode/request.json http://127.0.0.1:8080/v1/systemone
 ```
 
+{extra}
 {validation}
 
 ## Credits and versions
@@ -165,10 +171,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--quant", default="Q4_WSP", choices=QUANTS, help="default backbone of the bundle")
+    parser.add_argument("--quant", default="Q4_M1", choices=QUANTS, help="default backbone of the bundle")
     parser.add_argument("--also", nargs="*", default=[], choices=QUANTS, help="alternative backbones to include")
     parser.add_argument("--mmproj", action="store_true", help="include the pinned F16 Gemma projector")
     parser.add_argument("--qualification", type=Path, help="attach a completed NVIDIA qualification of the default backbone")
+    parser.add_argument("--notes", type=Path, help="Markdown section added to the model card before the validation")
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists():
@@ -176,5 +183,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=output.parent) as temporary:
         stage = Path(temporary) / "payload"
         stage.mkdir()
-        assemble(args.workspace.resolve(), stage, args.quant, args.mmproj, args.qualification, args.also)
+        assemble(args.workspace.resolve(), stage, args.quant, args.mmproj, args.qualification, args.also, args.notes)
         os.rename(stage, output)

@@ -3,6 +3,9 @@ import argparse
 import json
 from pathlib import Path
 
+# The default backbone of the distribution: it must work in both modes; its agreement with D1A is reported, not gated.
+DEFAULT = "Q4_M1"
+
 
 def read(path):
     return json.loads(path.read_text())
@@ -20,7 +23,7 @@ def summarize(directory):
     runs = read(directory / "chat/runs.json")
     mixed = next(r for r in stress if "completed_mixed_requests" in r)
     precisions = {}
-    for quant in ("BF16", "Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M", "Q4_WSP"):
+    for quant in ("BF16", "Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M", "Q4_WSP", DEFAULT):
         suites = read(directory / quant / "metrics.json")
         precisions[quant] = {
             name: dict(cases=s["n"], outside_boundary_cases=s["outside_boundary_n"],
@@ -49,22 +52,21 @@ def summarize(directory):
                   reference_logits=len(runs) == 4 and len({r["fingerprint"] for r in runs}) == 1,
                   warm_trials=generation["hybrid"]["n"] == generation["upstream"]["n"] == 24,
                   encoding_parity=read(directory / "encoding.json")["matching_causal_rows"] == 124)
-    # The default backbone must work in both modes. Its agreement with D1A is reported, not gated.
-    wsp_stress = [json.loads(s) for s in (directory / "Q4_WSP-stress.jsonl").read_text().splitlines()]
-    wsp_buffers = next(r["backend_memory"] for r in wsp_stress if r.get("phase") == "after_load")
-    wsp_mixed = next(r for r in wsp_stress if "completed_mixed_requests" in r)
-    wsp_http = read(directory / "Q4_WSP-http/results.json")
-    wsp_suites = read(directory / "Q4_WSP" / "metrics.json")
+    default_stress = [json.loads(s) for s in (directory / f"{DEFAULT}-stress.jsonl").read_text().splitlines()]
+    default_buffers = next(r["backend_memory"] for r in default_stress if r.get("phase") == "after_load")
+    default_mixed = next(r for r in default_stress if "completed_mixed_requests" in r)
+    default_http = read(directory / f"{DEFAULT}-http/results.json")
+    default_suites = read(directory / DEFAULT / "metrics.json")
     default_checks = dict(
-        q4_wsp_cases={name: s["n"] for name, s in wsp_suites.items()} == {"jevbench-original": 72, "kev-v7-test": 24, "strands-v18-generated": 12}
-        and all(s["output_tokens"] == 0 for s in wsp_suites.values()),
-        q4_wsp_gpu_weights=any(r["backend"] == "CUDA0" and r["model_bytes"] > 0 for r in wsp_buffers),
-        q4_wsp_stable_weight_addresses=next(r["stable_tensor_allocations"] for r in wsp_stress if "stable_tensor_allocations" in r) > 0,
-        q4_wsp_mixed_requests=wsp_mixed["completed_mixed_requests"] == 16 and wsp_mixed["cancelled_streams"] == 1,
-        q4_wsp_http_decision_tokens=wsp_http["decision_generated_tokens"] == 0,
-        q4_wsp_streaming_overlap=wsp_http["stream_overlap"]["decision_output_tokens"] == 0)
-    return dict(q8_acceptance=checks, default_backbone="Q4_WSP", default_acceptance=default_checks,
-                q4_wsp_backbone_buffer_bytes=sum(row["model_bytes"] for row in wsp_buffers),
+        cases={name: s["n"] for name, s in default_suites.items()} == {"jevbench-original": 72, "kev-v7-test": 24, "strands-v18-generated": 12}
+        and all(s["output_tokens"] == 0 for s in default_suites.values()),
+        gpu_weights=any(r["backend"] == "CUDA0" and r["model_bytes"] > 0 for r in default_buffers),
+        stable_weight_addresses=next(r["stable_tensor_allocations"] for r in default_stress if "stable_tensor_allocations" in r) > 0,
+        mixed_requests=default_mixed["completed_mixed_requests"] == 16 and default_mixed["cancelled_streams"] == 1,
+        http_decision_tokens=default_http["decision_generated_tokens"] == 0,
+        streaming_overlap=default_http["stream_overlap"]["decision_output_tokens"] == 0)
+    return dict(q8_acceptance=checks, default_backbone=DEFAULT, default_acceptance=default_checks,
+                default_backbone_buffer_bytes=sum(row["model_bytes"] for row in default_buffers),
                 precision_by_suite=precisions, q8_backbone_buffer_bytes=base_bytes,
                 q8_decision_buffer_bytes=extra, q8_stable_tensor_allocations=allocations,
                 q8_modeled_equal_backbone_weight_saving_fraction=saving, bf16_sampled_memory_bytes=memory,

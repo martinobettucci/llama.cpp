@@ -13,17 +13,16 @@ python -m venv .venv
 pip install -r requirements/requirements-convert_hf_to_gguf.txt
 python scripts/dual-mode/prepare.py ./models --quant Q4_K_M
 python scripts/dual-mode/prepare.py ./models --quant BF16
-python scripts/dual-mode/refit-q4.py models/gemma/gemma-4-E2B-it-Q4_K_M.gguf models/gemma/gemma-4-E2B-it-BF16.gguf \
-  models/gemma/gemma-Q4_K_M-refit.gguf models/gemma/refit.json
+bash scripts/dual-mode/make-q4-m1.sh build-dual/bin
 ```
 
-The default backbone is Q4 WSP, `gemma-Q4_K_M-refit.gguf`. `refit-q4.py` refits one gain per Q4_K block of the stock Q4_K_M file against BF16 and keeps every integer code, so the file size stays the same. The expected SHA-256 is `56099e16ea6e6f98355711ffd65277336e33eb2d7242d0d3727a3ac3091038a9`, as listed in `decision-config.json`. The BF16 file is needed only to make the refit. The stock `gemma-4-E2B-it-Q4_K_M.gguf` and `gemma-4-E2B-it-Q8_0.gguf` work with the same adapter, head and configuration. Q8_0 is the numerical parity reference.
+The default backbone is Q4 M1, `gemma-4-E2B-it-Q4_M1.gguf`. `make-q4-m1.sh` requantizes the BF16 GGUF with Unsloth's importance matrix and the pinned tensor types of `q4-m1.types`: per-layer embedding table Q3_K, attention Q8_0, FFN Q6_K, the other tensors as in Unsloth's Q4_K_M. The file is 68 MiB smaller than Unsloth's Q4_K_M and reproduces byte for byte: SHA-256 `bedd5e2e1636ab439c53848f3ea1fd32942f41d5838a0cb6d72feb74f7d43149`, listed in `decision-config.json`. It puts 1918 MiB of weights on the GPU instead of 1408 MiB, and keeps 1178 MiB instead of 1756 MiB in host memory. On the 1521-question System One benchmark it matches Q8_0 accuracy and closes about 91 % of the Q4_K_M → Q8_0 gap in decision KL and 80 % in chat KL; see [the Q4 study](q4-study.md). The BF16 file is needed only to build it. The stock `gemma-4-E2B-it-Q4_K_M.gguf`, the earlier Q4 WSP refit `gemma-Q4_K_M-refit.gguf` (`refit-q4.py`) and `gemma-4-E2B-it-Q8_0.gguf` work with the same adapter, head and configuration. Q8_0 is the numerical parity reference.
 
 ## Start and call the server
 
 ```sh
 build-dual/bin/llama-server \
-  -m models/gemma/gemma-Q4_K_M-refit.gguf --alias gemma \
+  -m models/gemma/gemma-4-E2B-it-Q4_M1.gguf --alias gemma \
   --decision-adapter models/d1a/adapter-f32.gguf \
   --decision-head models/d1a/head-f32.gguf \
   --decision-config models/d1a/decision-config.json \
@@ -51,7 +50,7 @@ The protocol represents score criteria as an ordered JSON array. Results use zer
 
 ## Resident server and parallel HTTP replay
 
-The launcher starts one loopback server on port 8080 with the Q4 WSP backbone of the bundle directory, `gemma-Q4_K_M-refit.gguf`. Set `DUAL_MODE_MODEL` to select the stock Q4_K_M or Q8_0 file. It keeps the two modes loaded across idle periods with `--sleep-idle-seconds -1`. Its text load-test settings allocate 64 slots with 512 context tokens per slot. Choose the context size for your prompts and available VRAM. End the process to release the GPU.
+The launcher starts one loopback server on port 8080 with the Q4 M1 backbone of the bundle directory, `gemma-4-E2B-it-Q4_M1.gguf`. Set `DUAL_MODE_MODEL` to select Q4 WSP, the stock Q4_K_M or the Q8_0 file. It keeps the two modes loaded across idle periods with `--sleep-idle-seconds -1`. Its text load-test settings allocate 64 slots with 512 context tokens per slot. Choose the context size for your prompts and available VRAM. End the process to release the GPU.
 
 ```sh
 scripts/dual-mode/serve-resident.sh build-dual/bin/llama-server /path/to/bundle
