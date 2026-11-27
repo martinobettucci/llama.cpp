@@ -30,7 +30,7 @@ def evaluate(args, output):
         extra.extend(["--lora", lora])
     cmd = [binary, "--cases", args.cases, "-m", args.backbone, "--decision-adapter", args.decision / "adapter-f32.gguf",
            "--decision-head", args.decision / "head-f32.gguf", "--decision-config", args.config or args.decision / "decision-config.json",
-           "-c", "8192", "-np", "2", "-b", batch, "-ub", ubatch, "-t", str(args.threads),
+           "-c", str(args.ctx), "-np", "2", "-b", batch, "-ub", ubatch, "-t", str(args.threads),
            "--threads-batch", str(args.threads), "-ngl", layers, "--no-warmup", *extra]
     command = [str(s) for s in cmd]
     results = output / "results.jsonl"
@@ -65,6 +65,7 @@ if __name__ == "__main__":
     parser.add_argument("--config", type=Path)
     parser.add_argument("--mmproj", type=Path, help="shared Gemma projector for media evaluation")
     parser.add_argument("--threads", type=int, default=6)
+    parser.add_argument("--ctx", type=int, default=8192, help="total context of the two slots")
     parser.add_argument("--lora", type=Path, action="append", default=[],
                         help="additional adapter for chat requests; decisions run the D1A adapter alone")
     parser.add_argument("--device", required=True, help="CPU or an identifier from the binary's --list-devices output")
