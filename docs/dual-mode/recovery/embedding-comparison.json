@@ -1,0 +1,322 @@
+{
+  "development": {
+    "sha256": "b26f0205b660bfe4076491174ffcaf57c60291f6068dd9a83b20bc7d346fc964",
+    "source_verified": 400,
+    "kinds": {
+      "choice": 187,
+      "noul": 183,
+      "score": 30
+    },
+    "reference": {
+      "n": 400,
+      "correct": 274,
+      "agree": 400,
+      "mean_kl": 0.0,
+      "p99_kl": 0.0
+    },
+    "variants": {
+      "AUTO": {
+        "n": 400,
+        "correct": 273,
+        "agree": 390,
+        "mean_kl": 0.0024784228501521497,
+        "p99_kl": 0.02487964714978889
+      },
+      "BF16": {
+        "n": 400,
+        "correct": 274,
+        "agree": 398,
+        "mean_kl": 0.00026077669928246966,
+        "p99_kl": 0.0036322115321084287
+      },
+      "M1": {
+        "n": 400,
+        "correct": 275,
+        "agree": 395,
+        "mean_kl": 0.002110450576709823,
+        "p99_kl": 0.030903030054210464
+      },
+      "M1+DISTILLED": {
+        "n": 400,
+        "correct": 277,
+        "agree": 394,
+        "mean_kl": 0.0020422693456161704,
+        "p99_kl": 0.028766886128030886
+      },
+      "M2": {
+        "n": 400,
+        "correct": 271,
+        "agree": 393,
+        "mean_kl": 0.005225511234876263,
+        "p99_kl": 0.0627744324678271
+      },
+      "M3": {
+        "n": 400,
+        "correct": 276,
+        "agree": 396,
+        "mean_kl": 0.002497941178634241,
+        "p99_kl": 0.03336195799618626
+      },
+      "Q4_K_M": {
+        "n": 400,
+        "correct": 266,
+        "agree": 380,
+        "mean_kl": 0.019061311311658523,
+        "p99_kl": 0.1673876186180337
+      },
+      "Q4_WSP": {
+        "n": 400,
+        "correct": 267,
+        "agree": 381,
+        "mean_kl": 0.017723038266390018,
+        "p99_kl": 0.1587260528766261
+      },
+      "Q8_0": {
+        "n": 400,
+        "correct": 276,
+        "agree": 398,
+        "mean_kl": 0.0008484208587266155,
+        "p99_kl": 0.013692492780039887
+      },
+      "R0": {
+        "n": 400,
+        "correct": 268,
+        "agree": 380,
+        "mean_kl": 0.018702345798087414,
+        "p99_kl": 0.15377263332286858
+      },
+      "WSP11": {
+        "n": 400,
+        "correct": 267,
+        "agree": 381,
+        "mean_kl": 0.018683149507033328,
+        "p99_kl": 0.15864522028090555
+      },
+      "M1-token-Q5_K": {
+        "n": 400,
+        "correct": 276,
+        "agree": 396,
+        "mean_kl": 0.0017906531213478117,
+        "p99_kl": 0.025651934310914955,
+        "vs_M1": {
+          "won": 1,
+          "lost": 0,
+          "accuracy_difference": 0.0025,
+          "accuracy_ci95": [
+            0.0,
+            0.0075
+          ],
+          "mean_kl_difference": -0.0003197974553620019,
+          "mean_kl_ci95": [
+            -0.0006093362547845605,
+            -4.146797555851217e-05
+          ]
+        }
+      }
+    },
+    "generation": {
+      "M1": {
+        "model": "release-m1-cuda/gemma-4-E2B-it-Q4_M1.gguf",
+        "sha256": "bedd5e2e1636ab439c53848f3ea1fd32942f41d5838a0cb6d72feb74f7d43149",
+        "bytes": 3035824192,
+        "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "cuda_model_mib": 1917.6,
+        "perplexity": 44.695518,
+        "mean_kl": 0.020743,
+        "kl_p99": 0.211713,
+        "top_token_percent": 95.392
+      },
+      "M1-token-Q5_K": {
+        "model": "benchmarks/recovery-audit/embedding/gemma-M1-token-Q5_K.gguf",
+        "sha256": "b3c47d0260be0d8866a8ac0e602f2bdca4fd9385c5e6f966d9ed99bb6804f51a",
+        "bytes": 3086155840,
+        "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "cuda_model_mib": 1965.6,
+        "perplexity": 44.614472,
+        "mean_kl": 0.016225,
+        "kl_p99": 0.16442,
+        "top_token_percent": 95.392
+      }
+    }
+  },
+  "test": {
+    "sha256": "fb1b6030884bd284e96737e037856d222ccabc438187ea813a8f0f8eb29d5331",
+    "source_verified": 1521,
+    "kinds": {
+      "noul": 674,
+      "choice": 741,
+      "score": 106
+    },
+    "reference": {
+      "n": 1521,
+      "correct": 1056,
+      "agree": 1521,
+      "mean_kl": 0.0,
+      "p99_kl": 0.0
+    },
+    "variants": {
+      "AUTO": {
+        "n": 1521,
+        "correct": 1049,
+        "agree": 1482,
+        "mean_kl": 0.0032393442539848083,
+        "p99_kl": 0.03348050753747276
+      },
+      "BF16": {
+        "n": 1521,
+        "correct": 1058,
+        "agree": 1512,
+        "mean_kl": 0.0002682867458159893,
+        "p99_kl": 0.0029153141858982586
+      },
+      "M1": {
+        "n": 1521,
+        "correct": 1068,
+        "agree": 1487,
+        "mean_kl": 0.002037698667642355,
+        "p99_kl": 0.026868155499357355,
+        "identical_vectors": 1521,
+        "replay": {
+          "n": 1521,
+          "correct": 1068,
+          "agree": 1487,
+          "mean_kl": 0.002037698667642355,
+          "p99_kl": 0.026868155499357355
+        },
+        "device": "CUDA0: NVIDIA GeForce RTX 4070 Laptop GPU (7807 MiB, 7659 MiB free)",
+        "max_probability_delta": 0.0
+      },
+      "M1+DISTILLED": {
+        "n": 1521,
+        "correct": 1067,
+        "agree": 1487,
+        "mean_kl": 0.0020534752436087416,
+        "p99_kl": 0.022376556396120247,
+        "identical_vectors": 1521,
+        "replay": {
+          "n": 1521,
+          "correct": 1067,
+          "agree": 1487,
+          "mean_kl": 0.0020534752436087416,
+          "p99_kl": 0.022376556396120247
+        },
+        "device": "CUDA0: NVIDIA GeForce RTX 4070 Laptop GPU (7807 MiB, 7659 MiB free)",
+        "max_probability_delta": 0.0
+      },
+      "M2": {
+        "n": 1521,
+        "correct": 1057,
+        "agree": 1475,
+        "mean_kl": 0.0044077757211982834,
+        "p99_kl": 0.05266726844814783
+      },
+      "M3": {
+        "n": 1521,
+        "correct": 1066,
+        "agree": 1480,
+        "mean_kl": 0.002482851816400652,
+        "p99_kl": 0.023842676446986403
+      },
+      "Q4_K_M": {
+        "n": 1521,
+        "correct": 1045,
+        "agree": 1418,
+        "mean_kl": 0.015124670607077752,
+        "p99_kl": 0.13489377224916924,
+        "identical_vectors": 1521,
+        "replay": {
+          "n": 1521,
+          "correct": 1045,
+          "agree": 1418,
+          "mean_kl": 0.015124670607077752,
+          "p99_kl": 0.13489377224916924
+        },
+        "device": "CUDA0: NVIDIA GeForce RTX 4070 Laptop GPU (7807 MiB, 7659 MiB free)",
+        "max_probability_delta": 0.0
+      },
+      "Q4_WSP": {
+        "n": 1521,
+        "correct": 1052,
+        "agree": 1407,
+        "mean_kl": 0.015235153583685086,
+        "p99_kl": 0.1499181487404347,
+        "identical_vectors": 1521,
+        "replay": {
+          "n": 1521,
+          "correct": 1052,
+          "agree": 1407,
+          "mean_kl": 0.015235153583685086,
+          "p99_kl": 0.1499181487404347
+        },
+        "device": "CUDA0: NVIDIA GeForce RTX 4070 Laptop GPU (7807 MiB, 7659 MiB free)",
+        "max_probability_delta": 0.0
+      },
+      "Q8_0": {
+        "n": 1521,
+        "correct": 1061,
+        "agree": 1500,
+        "mean_kl": 0.0007334384363756584,
+        "p99_kl": 0.00869065875914114
+      },
+      "R0": {
+        "n": 1521,
+        "correct": 1046,
+        "agree": 1414,
+        "mean_kl": 0.015123041676006315,
+        "p99_kl": 0.1486425111327888
+      },
+      "WSP11": {
+        "n": 1521,
+        "correct": 1046,
+        "agree": 1416,
+        "mean_kl": 0.015399609146569132,
+        "p99_kl": 0.1564848308494282
+      },
+      "M1-token-Q5_K": {
+        "n": 1521,
+        "correct": 1067,
+        "agree": 1485,
+        "mean_kl": 0.0018214422178663668,
+        "p99_kl": 0.021729949537290502,
+        "vs_M1": {
+          "won": 7,
+          "lost": 8,
+          "accuracy_difference": -0.0006574621959237344,
+          "accuracy_ci95": [
+            -0.005917159763313609,
+            0.0046022353714661405
+          ],
+          "mean_kl_difference": -0.0002162564497759879,
+          "mean_kl_ci95": [
+            -0.00041573824387615085,
+            -3.9455376848214256e-05
+          ]
+        }
+      }
+    },
+    "generation": {
+      "M1": {
+        "model": "release-m1-cuda/gemma-4-E2B-it-Q4_M1.gguf",
+        "sha256": "bedd5e2e1636ab439c53848f3ea1fd32942f41d5838a0cb6d72feb74f7d43149",
+        "bytes": 3035824192,
+        "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "cuda_model_mib": 1917.6,
+        "perplexity": 30.525674,
+        "mean_kl": 0.031728,
+        "kl_p99": 0.386171,
+        "top_token_percent": 94.24
+      },
+      "M1-token-Q5_K": {
+        "model": "benchmarks/recovery-audit/embedding/gemma-M1-token-Q5_K.gguf",
+        "sha256": "b3c47d0260be0d8866a8ac0e602f2bdca4fd9385c5e6f966d9ed99bb6804f51a",
+        "bytes": 3086155840,
+        "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "cuda_model_mib": 1965.6,
+        "perplexity": 30.756388,
+        "mean_kl": 0.027041,
+        "kl_p99": 0.323617,
+        "top_token_percent": 95.025
+      }
+    }
+  }
+}

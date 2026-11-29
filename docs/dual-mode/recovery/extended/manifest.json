@@ -1,0 +1,59 @@
+{
+  "suites": {
+    "historical": 108,
+    "reserved-kev": 320,
+    "external-mmlupro": 998
+  },
+  "scenarios": {
+    "jevbench-original": 72,
+    "kev-v7-test": 24,
+    "strands-v18-generated": 12,
+    "boolq": 8,
+    "agnews": 21,
+    "contrastive": 46,
+    "qnli": 8,
+    "imdb": 7,
+    "tweet_offensive": 8,
+    "trec": 23,
+    "yelp": 21,
+    "mmlu": 20,
+    "composition_holdout": 18,
+    "sst5": 17,
+    "paws": 8,
+    "amazon": 18,
+    "emotion": 25,
+    "sciq": 25,
+    "mnli": 23,
+    "dbpedia14": 24,
+    "computer science": 32,
+    "law": 101,
+    "business": 58,
+    "chemistry": 122,
+    "psychology": 61,
+    "engineering": 81,
+    "physics": 113,
+    "economics": 71,
+    "math": 103,
+    "biology": 48,
+    "philosophy": 47,
+    "history": 35,
+    "other": 72,
+    "health": 54
+  },
+  "source_sha256": {
+    "benchmarks/s1-bench/development.jsonl": "b26f0205b660bfe4076491174ffcaf57c60291f6068dd9a83b20bc7d346fc964",
+    "benchmarks/s1-bench/test.jsonl": "fb1b6030884bd284e96737e037856d222ccabc438187ea813a8f0f8eb29d5331",
+    "benchmarks/weight-space/development.jsonl": "efa2c3e44dc940e1521da089b3c5ecd2c81af4566671a2d8d935e835d19067a2",
+    "benchmarks/q4v2-distill2/distill.jsonl": "8c82f2aedb3b8204f9de9ab6bb97e4a1f7a5c40c394a89c3beb969a6727c471a",
+    "benchmarks/cuda-sync-m1/cases.jsonl": "66aecb8f55b4211b989952f802bdc48da4332acb5057bb4f07f2876a43c3ce57",
+    "benchmarks/weight-space/final.jsonl": "ed906f7b2209d6ae4b30eede1503d2aeabb759a60f64af38d36642e85eee3e6b",
+    "reference/kev/evals/external/ekzhang-mmlupro-v1/records.jsonl": "8bfde622e5a7b09b5133f2c7de8761422230e1dc4f8f7241b125b6499516b1f3",
+    "reference/kev/evals/external/ekzhang-mmlupro-v1/sample.json": "a250a76f5e6680d4dd361546af4d539dd9df4ca92444c575e69be84581119f25"
+  },
+  "cases_sha256": "82f98b0d4a3f5bb8feebeba3fe62df2ac803c69b52db55288795599b022c38df",
+  "external_revision": "b189ec765aa7ed75c8acfea42df31fdae71f97be",
+  "external_input": 1000,
+  "overlaps_with_prior_sets": {
+    "external-mmlupro": 2
+  }
+}

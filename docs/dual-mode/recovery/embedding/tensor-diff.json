@@ -1,0 +1,24 @@
+{
+  "total": 601,
+  "identical": 600,
+  "changed": {
+    "token_embd.weight": {
+      "before": [
+        "Q4_K",
+        [
+          1536,
+          262144
+        ],
+        "160340c71998f6a66b3ce020bddf08473ff1fc34bb8851c11e2a4a63e5ccba16"
+      ],
+      "after": [
+        "Q5_K",
+        [
+          1536,
+          262144
+        ],
+        "5d239727efa25b7e90822b53bcea829f2c8fc10175f2f03ee18862937b007afa"
+      ]
+    }
+  }
+}

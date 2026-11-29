@@ -33,15 +33,20 @@ a = p.parse_args()
 cases = [json.loads(l) for l in Path(f"benchmarks/s1-bench/{a.split}.jsonl").read_text().splitlines()]
 ref = load_outputs(a.results / f"reference-{a.split}.jsonl")
 gen = json.loads(a.gen.read_text())["models"] if a.gen else {}
-sizes = json.loads(a.sizes.read_text())["variants"] if a.sizes else {}
+sizes = json.loads(a.sizes.read_text()) if a.sizes else None
+ids = {c["id"] for c in cases}
+if not cases or len(ids) != len(cases) or ids != ref.keys():
+    raise ValueError("invalid split or reference coverage")
 
 
 def vectors(rows):
+    if rows.keys() != ids:
+        raise ValueError("native result IDs differ from frozen cases")
     out = defaultdict(list)
     for c in cases:
         nat, rp = distribution(rows[c["id"]]), distribution(ref[c["id"]])
         keys = sorted(rp)
-        if set(nat) != set(keys):
+        if set(nat) != set(keys) or c["target"] not in nat:
             raise ValueError(f"option mismatch in {c['id']}")
         win, rwin = max(nat, key=nat.get), max(rp, key=rp.get)
         out["correct"].append(win == c["target"])
@@ -89,6 +94,25 @@ for name, v in variants.items():
     if backbone in gen:
         row["generation"] = {k: gen[backbone].get(k) for k in ("mean_kl", "kl_p99", "top_token_percent", "perplexity", "bytes")}
     summary["variants"][name] = row
+if a.split == "development" and sizes and a.gen:
+    # Apply the recorded selection rule to backbone candidates using development only.
+    by_name = {filename.removeprefix("gemma-Q4-").removesuffix(".gguf"): entry
+               for filename, entry in sizes["variants"].items()}
+    if not by_name or sizes["budget"] != gen["Q4_K_M"]["bytes"]:
+        raise ValueError("invalid candidate inventory or stock size budget")
+    candidates = {}
+    for name in sorted(by_name.keys() | {"Q4_K_M", "Q4_WSP"}):
+        chat = gen[name]
+        size = chat["bytes"]
+        if name in by_name and (size != by_name[name]["bytes"] or chat["sha256"] != by_name[name]["sha256"]):
+            raise ValueError(f"size or digest mismatch for {name}")
+        decision_digest = json.loads((a.results / name / a.split / "run.json").read_text())["backbone_sha256"]
+        if decision_digest != chat["sha256"]:
+            raise ValueError(f"chat and decision measurements used different weights for {name}")
+        if size <= sizes["budget"] and chat["mean_kl"] <= gen["Q4_K_M"]["mean_kl"]:
+            candidates[name] = summary["variants"][name]["mean_kl"]
+    summary["backbone_selection"] = dict(eligible=candidates, selected=min(candidates, key=candidates.get),
+                                         budget_bytes=sizes["budget"], max_chat_kl=gen["Q4_K_M"]["mean_kl"])
 Path(a.out + ".json").write_text(json.dumps(summary, indent=2) + "\n")
 
 lines = [f"Split `{a.split}`, {len(cases)} questions. Reference: original D1A on BF16 (Torch), "

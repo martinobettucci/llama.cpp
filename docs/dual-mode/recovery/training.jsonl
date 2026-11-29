@@ -1,0 +1,47 @@
+{"event": "start", "gguf": "models/q4v2/gemma-Q4-M1.gguf", "replaced": 207, "gguf_tensors_not_in_model": ["blk.15.attn_k.weight", "blk.15.attn_v.weight", "blk.16.attn_k.weight", "blk.16.attn_v.weight", "blk.17.attn_k.weight", "blk.17.attn_v.weight", "blk.18.attn_k.weight", "blk.18.attn_v.weight", "blk.19.attn_k.weight", "blk.19.attn_v.weight", "blk.20.attn_k.weight", "blk.20.attn_v.weight", "blk.21.attn_k.weight", "blk.21.attn_v.weight", "blk.22.attn_k.weight", "blk.22.attn_v.weight", "blk.23.attn_k.weight", "blk.23.attn_v.weight", "blk.24.attn_k.weight", "blk.24.attn_v.weight", "blk.25.attn_k.weight", "blk.25.attn_v.weight", "blk.26.attn_k.weight", "blk.26.attn_v.weight", "blk.27.attn_k.weight", "blk.27.attn_v.weight", "blk.28.attn_k.weight", "blk.28.attn_v.weight", "blk.29.attn_k.weight", "blk.29.attn_v.weight", "blk.30.attn_k.weight", "blk.30.attn_v.weight", "blk.31.attn_k.weight", "blk.31.attn_v.weight", "blk.32.attn_k.weight", "blk.32.attn_v.weight", "blk.33.attn_k.weight", "blk.33.attn_v.weight", "blk.34.attn_k.weight", "blk.34.attn_v.weight"], "train": 5247, "dev": 400, "lr": 1e-05, "accum": 16, "max_tokens": 6000, "adapter_tensors_f32": 410, "trainable": 24158208, "cuda_bytes": 4663251456, "device": "NVIDIA GeForce RTX 4070 Laptop GPU", "time": 1795988951.3580208}
+{"event": "dev", "step": 0, "mean_kl": 0.0017306254907246555, "agreement": 0.9875, "n": 400, "time": 1795988986.9831011}
+{"event": "mode_check", "cases": 20, "time": 1795988990.7027636}
+{"event": "train", "step": 10, "used": 160, "loss": 0.0016984201500896746, "lr": 9.977082880559725e-06, "peak_cuda_bytes": 6641185792, "time": 1795989095.8282287}
+{"event": "train", "step": 20, "used": 320, "loss": 0.001673744179547043, "lr": 9.908541599984276e-06, "peak_cuda_bytes": 6671973376, "time": 1795989203.420261}
+{"event": "train", "step": 30, "used": 480, "loss": 0.002034912177046522, "lr": 9.795004465759067e-06, "peak_cuda_bytes": 6763309568, "time": 1795989305.9833214}
+{"event": "train", "step": 40, "used": 640, "loss": 0.001585869560245179, "lr": 9.637512255510475e-06, "peak_cuda_bytes": 6763309568, "time": 1795989417.6147492}
+{"event": "dev", "step": 41, "mean_kl": 0.0021208163016265048, "agreement": 0.9825, "n": 400, "time": 1795989466.9837103}
+{"event": "train", "step": 50, "used": 800, "loss": 0.0024494567509321997, "lr": 9.437508676355774e-06, "peak_cuda_bytes": 6763309568, "time": 1795989561.507055}
+{"event": "train", "step": 60, "used": 960, "loss": 0.0020361752707941604, "lr": 9.196827130659752e-06, "peak_cuda_bytes": 6763309568, "time": 1795989666.0879753}
+{"event": "train", "step": 70, "used": 1120, "loss": 0.0028806984088226794, "lr": 8.917673909514321e-06, "peak_cuda_bytes": 6763309568, "time": 1795989785.4104028}
+{"event": "train", "step": 80, "used": 1280, "loss": 0.001842283566571723, "lr": 8.602607968003935e-06, "peak_cuda_bytes": 6763309568, "time": 1795989912.6354992}
+{"event": "dev", "step": 82, "mean_kl": 0.0019160369335286553, "agreement": 0.9925, "n": 400, "time": 1795989971.9383895}
+{"event": "train", "step": 90, "used": 1440, "loss": 0.001892230509139381, "lr": 8.254517467653858e-06, "peak_cuda_bytes": 6800968704, "time": 1795990059.0704458}
+{"event": "train", "step": 100, "used": 1600, "loss": 0.002986197242435651, "lr": 7.876593301093104e-06, "peak_cuda_bytes": 6800968704, "time": 1795990164.5481603}
+{"event": "train", "step": 110, "used": 1760, "loss": 0.0020634643389968233, "lr": 7.472299841627452e-06, "peak_cuda_bytes": 6956217344, "time": 1795990277.1804905}
+{"event": "train", "step": 120, "used": 1920, "loss": 0.002389055710625243, "lr": 7.045343185856701e-06, "peak_cuda_bytes": 6956217344, "time": 1795990388.0937643}
+{"event": "dev", "step": 123, "mean_kl": 0.0023656739443119433, "agreement": 0.985, "n": 400, "time": 1795990457.0824125}
+{"event": "train", "step": 130, "used": 2080, "loss": 0.0027863547178100133, "lr": 6.599637180451296e-06, "peak_cuda_bytes": 6956217344, "time": 1795990531.2509346}
+{"event": "train", "step": 140, "used": 2240, "loss": 0.001686677553886362, "lr": 6.139267544515689e-06, "peak_cuda_bytes": 6956217344, "time": 1795990657.3547347}
+{"event": "train", "step": 150, "used": 2400, "loss": 0.0021406490433150795, "lr": 5.6684544164232436e-06, "peak_cuda_bytes": 6963026432, "time": 1795990802.1306155}
+{"event": "train", "step": 160, "used": 2560, "loss": 0.0016018637472626552, "lr": 5.191513668450178e-06, "peak_cuda_bytes": 6963026432, "time": 1795990909.860796}
+{"event": "dev", "step": 164, "mean_kl": 0.002054995009528753, "agreement": 0.9875, "n": 400, "time": 1795990989.6808143}
+{"event": "train", "step": 170, "used": 2720, "loss": 0.001360408945650704, "lr": 4.712817343831384e-06, "peak_cuda_bytes": 6963026432, "time": 1795991063.176477}
+{"event": "train", "step": 180, "used": 2880, "loss": 0.0051412947504033465, "lr": 4.236753578905627e-06, "peak_cuda_bytes": 6963026432, "time": 1795991168.5540466}
+{"event": "train", "step": 190, "used": 3040, "loss": 0.0015343457259078264, "lr": 3.7676863777377043e-06, "peak_cuda_bytes": 6963026432, "time": 1795991274.2906415}
+{"event": "train", "step": 200, "used": 3200, "loss": 0.0019113410459572933, "lr": 3.3099156079574863e-06, "peak_cuda_bytes": 6963026432, "time": 1795991394.5868945}
+{"event": "dev", "step": 205, "mean_kl": 0.0021753810205326473, "agreement": 0.99, "n": 400, "time": 1795991516.586354}
+{"event": "train", "step": 210, "used": 3360, "loss": 0.001294603536664951, "lr": 2.8676375845279013e-06, "peak_cuda_bytes": 6963026432, "time": 1795991577.8910997}
+{"event": "train", "step": 220, "used": 3520, "loss": 0.0016827675553585664, "lr": 2.4449066027644473e-06, "peak_cuda_bytes": 6963026432, "time": 1795991696.8552184}
+{"event": "train", "step": 230, "used": 3680, "loss": 0.002695432773432849, "lr": 2.045597773227197e-06, "peak_cuda_bytes": 6963026432, "time": 1795991848.3977587}
+{"event": "train", "step": 240, "used": 3840, "loss": 0.0025149955709082407, "lr": 1.6733714991721738e-06, "peak_cuda_bytes": 6963026432, "time": 1795991972.7575269}
+{"event": "dev", "step": 246, "mean_kl": 0.0019915469652323913, "agreement": 0.99, "n": 400, "time": 1795992078.3198261}
+{"event": "train", "step": 250, "used": 4000, "loss": 0.001857639523444732, "lr": 1.3316399221919091e-06, "peak_cuda_bytes": 6963026432, "time": 1795992127.3261714}
+{"event": "train", "step": 260, "used": 4160, "loss": 0.0019124835522926985, "lr": 1.0235356436328685e-06, "peak_cuda_bytes": 6963026432, "time": 1795992234.5195324}
+{"event": "train", "step": 270, "used": 4320, "loss": 0.001899945016538851, "lr": 7.518830085157735e-07, "peak_cuda_bytes": 6963026432, "time": 1795992350.896342}
+{"event": "train", "step": 280, "used": 4480, "loss": 0.0022241891721255236, "lr": 5.191722151947227e-07, "peak_cuda_bytes": 6963026432, "time": 1795992461.9599547}
+{"event": "dev", "step": 287, "mean_kl": 0.0019278919105590476, "agreement": 0.9875, "n": 400, "time": 1795992575.7547395}
+{"event": "train", "step": 290, "used": 4640, "loss": 0.001365920043114599, "lr": 3.2753648808794505e-07, "peak_cuda_bytes": 6963026432, "time": 1795992615.5019712}
+{"event": "train", "step": 300, "used": 4800, "loss": 0.0015543638884999212, "lr": 1.7873252273429564e-07, "peak_cuda_bytes": 6963026432, "time": 1795992742.868776}
+{"event": "train", "step": 310, "used": 4960, "loss": 0.0021397249136647645, "lr": 7.41243824326504e-08, "peak_cuda_bytes": 6963026432, "time": 1795992856.7476459}
+{"event": "train", "step": 320, "used": 5120, "loss": 0.0013114523751262652, "lr": 1.4670994081297796e-08, "peak_cuda_bytes": 6963026432, "time": 1795992967.9895122}
+{"event": "train", "step": 328, "used": 5247, "loss": 0.0028191100819294733, "lr": 0.0, "peak_cuda_bytes": 6963026432, "time": 1795993069.9574425}
+{"event": "dev", "step": 328, "mean_kl": 0.0018136223797169926, "agreement": 0.99, "n": 400, "time": 1795993111.4593656}
+{"event": "coverage", "planned": 5247, "used": 5247, "skipped_oom": 0, "updates": 328, "time": 1795993111.467651}
+{"event": "selected", "step": 0, "mean_kl": 0.0017306254907246555, "agreement": 0.9875, "n": 400, "time": 1795993111.467731}
+{"event": "no_improvement", "time": 1795993111.4677515}

@@ -1,0 +1,8 @@
+{
+  "tensors": 410,
+  "values": 24158208,
+  "original_exact_bf16": 371,
+  "old_exact_bf16": 24158208,
+  "old_equal_rounded_initial": 17066640,
+  "old_equal_original": 256
+}

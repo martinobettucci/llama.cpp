@@ -5,6 +5,7 @@ The first NAME=MODEL is the base (BF16). Each later model is scored on the same 
 """
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -32,14 +33,44 @@ for line in split.read_text().splitlines():
         seen.add(text)
         docs.append(text)
 corpus = out / "corpus.txt"
-corpus.write_text("\n\n".join(docs) + "\n")
+body = ("\n\n".join(docs) + "\n").encode()
+corpus_digest = hashlib.sha256(body).hexdigest()
+settings = dict(split=str(split), context=CONTEXT, chunks=chunks, scored_tokens=chunks * (CONTEXT // 2 - 1),
+                corpus_sha256=corpus_digest)
+base_layers = os.environ.get("S1_KL_BASE_GPU_LAYERS", "99")
+if base_layers != "99":
+    settings["base_gpu_layers"] = base_layers
+summary = out / "summary.json"
+if summary.exists():
+    saved = json.loads(summary.read_text())
+    if saved.get("base_gpu_layers", "99") != base_layers or any(saved.get(k) != v for k, v in settings.items()):
+        raise ValueError(f"{summary} belongs to a different corpus or chunk configuration")
+    models = dict(specs)
+    if next(iter(saved["models"]), None) != specs[0][0]:
+        raise ValueError(f"{summary} uses a different reference model")
+    for name, row in saved["models"].items():
+        if name not in models:
+            raise ValueError(f"{summary} contains an unexpected model {name}")
+        with Path(models[name]).open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != row["sha256"]:
+                raise ValueError(f"{name} weights differ from {summary}")
+    if set(saved["models"]) == set(models):
+        print(f"Verified complete cached run {summary}")
+        sys.exit(0)
+    # Older versions published a partial summary after each model. Retry the whole matched comparison.
+    with tempfile.NamedTemporaryFile(dir=out, prefix="partial-summary-", suffix=".json", delete=False) as backup:
+        backup.write(summary.read_bytes())
+    summary.unlink()
+corpus.write_bytes(body)
 rows = {}
 with tempfile.TemporaryDirectory(dir=out) as tmp:
     base = Path(tmp) / "base.logits"
     for i, (name, model) in enumerate(specs):
         cmd = [str(binary.resolve()), "-m", model, "-c", str(CONTEXT), "-b", str(CONTEXT), "-ub", "128", "--chunks", str(chunks),
-               "-t", "2", "--threads-batch", "2", "--device", "CUDA0", "-ngl", "99", "--no-warmup", "--verbosity", "4",
+               "-t", "2", "--threads-batch", "2", "--device", "CUDA0", "-ngl", base_layers if i == 0 else "99", "--no-warmup", "--verbosity", "4",
                "--kl-divergence-base", str(base)]
+        if i == 0 and base_layers == "auto":
+            cmd += ["--fit", "on", "--fit-ctx", str(CONTEXT)]
         cmd += ["-f", str(corpus)] if i == 0 else ["--kl-divergence"]
         path = out / f"{name}.log"
         with path.open("w") as log:
@@ -49,7 +80,11 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
         mib = number(log, r"CUDA0\s+model buffer size\s*=\s*([\d.]+) MiB")
         if not device or mib <= 0:
             raise ValueError(f"no CUDA weight allocation in {path}")
-        row = dict(model=model, sha256=hashlib.sha256(Path(model).read_bytes()).hexdigest(), bytes=Path(model).stat().st_size,
+        if int(number(log, r"(?:computing|perplexity) over (\d+) chunks")) != chunks:
+            raise ValueError(f"unexpected measured chunk count in {path}")
+        with Path(model).open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        row = dict(model=model, sha256=digest, bytes=Path(model).stat().st_size,
                    device=device[1], cuda_model_mib=mib)
         if i == 0:
             row["perplexity"] = number(log, r"Final estimate: PPL = ([\d.]+)")
@@ -57,7 +92,6 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
             row.update(perplexity=number(log, r"Mean PPL\(Q\)\s*:\s*([\d.]+)"), mean_kl=number(log, r"Mean\s+KLD:\s*([-\d.]+)"),
                        kl_p99=number(log, r"99\.0%\s+KLD:\s*([-\d.]+)"), top_token_percent=number(log, r"Same top p:\s*([\d.]+)"))
         rows[name] = row
-        (out / "summary.json").write_text(json.dumps(dict(split=str(split), context=CONTEXT, chunks=chunks,
-                                                          scored_tokens=chunks * (CONTEXT // 2 - 1),
-                                                          corpus_sha256=hashlib.sha256(corpus.read_bytes()).hexdigest(),
-                                                          models=rows), indent=2) + "\n")
+pending = out / "summary.json.part"
+pending.write_text(json.dumps(dict(**settings, models=rows), indent=2) + "\n")
+pending.replace(summary)

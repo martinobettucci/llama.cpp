@@ -9,8 +9,8 @@ g=models/gemma
 v=models/q4v2
 cfg=$v/decision-config.json
 base=$v/gemma-Q4-$sel.gguf
-run_dir=benchmarks/q4v2-distill2/run-$sel
-bundle=$v/d1a-distilled-$sel
+run_dir=benchmarks/q4v2-distill2/run-$sel-f32
+bundle=$v/d1a-distilled-$sel-f32
 pool=benchmarks/q4v2-distill2
 if [[ ! -e $pool/teacher.jsonl ]]; then
     "$py" engine/scripts/dual-mode/reference.py models/gemma models/d1a $pool/distill.jsonl --device cuda --cpu-ple \
@@ -18,7 +18,10 @@ if [[ ! -e $pool/teacher.jsonl ]]; then
     mv $pool/teacher.jsonl.part $pool/teacher.jsonl
 fi
 if [[ ! -e $run_dir/selected.json ]]; then
-    rm -rf "$run_dir"
+    if [[ -e $run_dir ]]; then
+        archive=$(mktemp -d "$pool/interrupted-$sel-XXXXXXXX")
+        mv "$run_dir" "$archive/"
+    fi
     "$py" -I engine/scripts/dual-mode/q4-study/distill.py train "$base" $pool/teacher.jsonl $pool/distill.jsonl \
         benchmarks/s1-results/reference-development.jsonl benchmarks/s1-bench/development.jsonl "$run_dir" --max-tokens 6000 --lr "${LR:-1e-5}" --evals 8
 fi
@@ -39,16 +42,15 @@ PY
 fi
 specs=(BF16=$g/gemma-4-E2B-it-BF16.gguf Q8_0=$g/gemma-4-E2B-it-Q8_0.gguf Q4_K_M=$g/gemma-4-E2B-it-Q4_K_M.gguf Q4_WSP=$g/gemma-Q4_K_M-refit.gguf)
 for f in $v/gemma-Q4-*.gguf; do n=$(basename "$f" .gguf); specs+=("${n#gemma-Q4-}=$f@$cfg"); done
-specs+=("$sel+DISTILLED=$base@$bundle/decision-config.json@$bundle")
+specs+=("$sel+F32-DISTILLED=$base@$bundle/decision-config.json@$bundle")
 SPLITS="development test" bash engine/scripts/dual-mode/q4-study/evaluate-all.sh benchmarks/s1-results "${specs[@]}"
 gen=(BF16=$g/gemma-4-E2B-it-BF16.gguf Q8_0=$g/gemma-4-E2B-it-Q8_0.gguf Q4_K_M=$g/gemma-4-E2B-it-Q4_K_M.gguf Q4_WSP=$g/gemma-Q4_K_M-refit.gguf)
 for f in $v/gemma-Q4-*.gguf; do n=$(basename "$f" .gguf); gen+=("${n#gemma-Q4-}=$f"); done
-[[ -e benchmarks/q4v2-gen-test/summary.json ]] || \
-    "$py" -I engine/scripts/dual-mode/q4-study/gen_kl.py build-cuda-sync/bin/llama-perplexity benchmarks/s1-bench/test.jsonl 16 benchmarks/q4v2-gen-test "${gen[@]}"
+"$py" -I engine/scripts/dual-mode/q4-study/gen_kl.py build-cuda-sync/bin/llama-perplexity benchmarks/s1-bench/test.jsonl 16 benchmarks/q4v2-gen-test "${gen[@]}"
 # The distilled bundle shares its backbone's chat path (D1A is off for chat), so its chat KL is that backbone's row.
-mkdir -p benchmarks/q4v2-report
+mkdir -p benchmarks/q4v2-report-f32
 for split in development test; do
-    "$py" -I engine/scripts/dual-mode/q4-study/report.py benchmarks/s1-results $split benchmarks/q4v2-report/$split \
+    "$py" -I engine/scripts/dual-mode/q4-study/report.py benchmarks/s1-results $split benchmarks/q4v2-report-f32/$split \
         --gen benchmarks/q4v2-gen-$split/summary.json --sizes benchmarks/q4v2-variants/sizes.json
 done
-date -Iseconds > benchmarks/q4v2-report/finished
+date -Iseconds > benchmarks/q4v2-report-f32/finished

@@ -1,0 +1,81 @@
+{
+  "format": "d1a-pointer-v1",
+  "base_revision": "3e22461f65e89153144f8adb70e3b8c2cc9845a7",
+  "adapter_sha256": "0676fbf0cb71546e584dc23ac5908a7b99ee4cebddec3f8a36587b2c42cb10f0",
+  "head_sha256": "31f0bf8e1bc0b5a3731b0b0a91a84310e9113891e8259f6212f895d7743ab99b",
+  "backbone_sha256": {
+    "1eafd61d010ce8ca09db38f370aadd64c6d792db269c365ad0d9ea2709701890": "gemma-4-E2B-it-BF16.gguf",
+    "1f8420eb4d8a793f9d864b0bad9b5c3cdb71bf32ea8902986da82ccbd5604094": "gemma-4-E2B-it-IQ4_NL.gguf",
+    "c149620926221669c4941ae6dac259953cc729c48e4a4edb69e9807b782fd1e3": "gemma-4-E2B-it-IQ4_XS.gguf",
+    "086e2f5ba85057f8f19712e3160a644728f74f323c9feeac4cd73fab11b43085": "gemma-4-E2B-it-Q3_K_M.gguf",
+    "80d155f647d3a896669b1d1605b494b97ee9dbd1dcafd27957394134c280d270": "gemma-4-E2B-it-Q3_K_S.gguf",
+    "31d3a3c630d4e71a7416498c42660dd3805066948acaec76a47e1ffac7010132": "gemma-4-E2B-it-Q4_0.gguf",
+    "685edef66ca3e6a59ff4a7df936aa003dca076c4e6bf0c47db3c45eadb757188": "gemma-4-E2B-it-Q4_1.gguf",
+    "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8": "gemma-4-E2B-it-Q4_K_M.gguf",
+    "56099e16ea6e6f98355711ffd65277336e33eb2d7242d0d3727a3ac3091038a9": "gemma-Q4_K_M-refit.gguf",
+    "bedd5e2e1636ab439c53848f3ea1fd32942f41d5838a0cb6d72feb74f7d43149": "gemma-4-E2B-it-Q4_M1.gguf",
+    "96ee1ee1d562be52dbbc4c12694ed67de8c6ae09451d420fed7d067e552c25cb": "gemma-4-E2B-it-Q4_K_S.gguf",
+    "90293b8cdaf9c973012bf4df8a1e92bde7d74ad66a4fe56cf905ccd563d660c5": "gemma-4-E2B-it-Q5_K_M.gguf",
+    "59ee07249d5cfebc1a48e91d0708749aa5db30ad9cf2ce20b2844712a863a954": "gemma-4-E2B-it-Q5_K_S.gguf",
+    "f7b8980ecc1c115898fd8d9a3d421d90becbac984194a44b478669c26815843d": "gemma-4-E2B-it-Q6_K.gguf",
+    "605d3c2647d7c58c1e4b5375ccb5702acf94c2611b4c8d4877812f8fdd32d053": "gemma-4-E2B-it-Q8_0.gguf",
+    "3d95ada2a122c9c0b42803317239b64b262ac9226a307ff895b3d87eec0c2acd": "gemma-4-E2B-it-UD-IQ2_M.gguf",
+    "7d307b29d861d88f532e9c5d7593b20e326379599a1a3742cb9c4616eb81758a": "gemma-4-E2B-it-UD-IQ3_XXS.gguf",
+    "2bfeb49803da8db274b3fbac3c1d471903be64d382c237c6f509ccaa9cc141a2": "gemma-4-E2B-it-UD-Q2_K_XL.gguf",
+    "5b31419a03610fb8d8e80b3cd1e27e2898c601c71ca7d2637076b870d0e6dfd1": "gemma-4-E2B-it-UD-Q3_K_XL.gguf",
+    "b52f438017efaec5debf1c0d8be690571e212a07c312f1102bbce927258cfc32": "gemma-4-E2B-it-UD-Q4_K_XL.gguf",
+    "47c7dd43f7223dd4cf8bfa5fe73b4eaaa9e91f286d7b29e7a60e9b747e7a2b63": "gemma-4-E2B-it-UD-Q5_K_XL.gguf",
+    "ae15474bc78f68c6a44bd17cad32f672b9501d90c4a0eed2fceeb6878ed530c5": "gemma-4-E2B-it-UD-Q6_K_XL.gguf",
+    "ea689103802cf7edb3b3e7d606f96ee649d7e693d1bfb23a9ab507005dae4b8b": "gemma-4-E2B-it-UD-Q8_K_XL.gguf",
+    "b3c47d0260be0d8866a8ac0e602f2bdca4fd9385c5e6f966d9ed99bb6804f51a": "gemma-M1-token-Q5_K.gguf"
+  },
+  "base_model": "google/gemma-4-E2B-it",
+  "decision_model": "JohnP1/d1a-e2b-it",
+  "decision_revision": "0b96589e3140efe5467a2a9d28eb3f3db262209c",
+  "adapter": {
+    "type": "LoRA",
+    "dtype": "F32",
+    "rank": 16,
+    "alpha": 32,
+    "scale": 2,
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "up_proj",
+      "gate_proj",
+      "down_proj"
+    ]
+  },
+  "pointer": {
+    "dtype": "F32",
+    "hidden_size": 1536,
+    "projection_size": 256,
+    "temperature": 1.4142135623730947
+  },
+  "template": {
+    "leading": [
+      2
+    ],
+    "state": 6,
+    "question": 7,
+    "option_start": 8,
+    "option_end": 9,
+    "decision": 10,
+    "order": "BOS state_marker state question_marker instructions (option_start option option_end)+ decision_marker"
+  },
+  "attention": "causal",
+  "question_types": [
+    "choice",
+    "noul",
+    "score"
+  ],
+  "limits": {
+    "max_options": 255,
+    "max_row": "slot context"
+  },
+  "projector_sha256": {
+    "140be8d7849741f88c50757d529b84373ee8e27052cc2236855b537f4a8215fa": "mmproj-F16.gguf"
+  }
+}

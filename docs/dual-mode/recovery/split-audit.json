@@ -1,0 +1,91 @@
+{
+  "splits": {
+    "pool": {
+      "cases": 5247,
+      "unique_states": 5247,
+      "unique_groups": 5247,
+      "kinds": {
+        "noul": 2270,
+        "choice": 2545,
+        "score": 432
+      },
+      "suites": {
+        "kev-noul": 1241,
+        "kev-choice": 1510,
+        "kev-score": 432,
+        "strands-adequacy_gen": 360,
+        "strands-flips_v20": 200,
+        "strands-generated_v16": 635,
+        "strands-generated_v18": 634,
+        "strands-generated_v18_eval": 235
+      },
+      "median": 374.0,
+      "p90": 1938.4000000000005,
+      "max": 5026,
+      "over_1536": 1350,
+      "sha256": "8c82f2aedb3b8204f9de9ab6bb97e4a1f7a5c40c394a89c3beb969a6727c471a"
+    },
+    "development": {
+      "cases": 400,
+      "unique_states": 400,
+      "unique_groups": 400,
+      "kinds": {
+        "choice": 187,
+        "noul": 183,
+        "score": 30
+      },
+      "suites": {
+        "kev-choice": 150,
+        "kev-noul": 70,
+        "strands-generated_v16_eval": 50,
+        "kev-score": 30,
+        "strands-adequacy_gen_eval": 50,
+        "strands-flips_v20_eval": 50
+      },
+      "median": 205.5,
+      "p90": 1503.3000000000002,
+      "max": 4917,
+      "over_1536": 38,
+      "sha256": "b26f0205b660bfe4076491174ffcaf57c60291f6068dd9a83b20bc7d346fc964"
+    },
+    "test": {
+      "cases": 1521,
+      "unique_states": 1521,
+      "unique_groups": 1521,
+      "kinds": {
+        "noul": 674,
+        "choice": 741,
+        "score": 106
+      },
+      "suites": {
+        "kev-noul": 250,
+        "kev-choice": 450,
+        "kev-score": 100,
+        "jevbench-hard": 111,
+        "jevbench-easy": 48,
+        "strands-generated_v16_eval": 300,
+        "strands-adequacy_gen_eval": 252,
+        "strands-flips_v20_eval": 10
+      },
+      "median": 230.0,
+      "p90": 1697.0,
+      "max": 4638,
+      "over_1536": 247,
+      "sha256": "fb1b6030884bd284e96737e037856d222ccabc438187ea813a8f0f8eb29d5331"
+    }
+  },
+  "overlap": {
+    "pool-development": {
+      "state": 0,
+      "group": 0
+    },
+    "pool-test": {
+      "state": 0,
+      "group": 0
+    },
+    "development-test": {
+      "state": 0,
+      "group": 0
+    }
+  }
+}

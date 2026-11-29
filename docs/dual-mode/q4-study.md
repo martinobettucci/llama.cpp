@@ -10,7 +10,7 @@ Three ways to bring a Q4-sized backbone closer to Q8_0 were compared with the or
    manual plans (`q4-study/plan.py`). AUTO uses `llama-quantize --target-size`.
 3. **Reallocation plus a distilled adapter**: train the D1A LoRA on the selected backbone to reproduce D1A on BF16.
 
-Q4 M1 is now the default backbone. Build it with `scripts/dual-mode/make-q4-m1.sh`.
+The November 27 release selected Q4 M1 as its default. The current workspace defaults to Q4 WSP. Build M1 with `scripts/dual-mode/make-q4-m1.sh`.
 
 ## Benchmark and protocol
 
@@ -58,10 +58,11 @@ server reported with `-c 16384 -np 2`. The KV cache and compute buffers add 135 
   and about 80 % in chat KL, and its accuracy is within noise of Q8_0. The bytes come from the per-layer embedding table, which
   tolerates Q3_K and lives in host memory. They are spent on GPU-resident attention and FFN weights. M1 therefore uses 510 MiB
   more VRAM and 578 MiB less host memory than Q4_K_M, and 501 MiB less VRAM than Q8_0. No variant was built at equal VRAM.
-- **Distilling the adapter onto M1 adds nothing measurable.** The pool had 5247 cases weighted towards long inputs (median 385
-  tokens, 26 % above 1536). The best development checkpoint (step 41 of 327, lr 1e-5) lowered development KL from 0.00179 to
-  0.00164. On the test, mean KL and agreement equal M1's. The 99th-percentile KL improves from 0.027 to 0.022. The original
-  adapter is kept.
+- **The archived distilled adapter gained no test accuracy.** The historical trainer cast the original F32 adapter to BF16
+  before optimization and consumed 5,232 of the 5,247 available cases. Step 41 of 327 lowered Torch development KL from
+  0.00179 to 0.00164. In native test inference the selected adapter scored 1,067/1,521 with mean KL 0.002053. The original
+  adapter scored 1,068/1,521 with mean KL 0.002038. Both agreed with D1A on 1,487 cases. Distillation improved the
+  99th-percentile KL from 0.027 to 0.022. The published bundle uses the original adapter.
 
 ## Files
 
@@ -76,3 +77,5 @@ server reported with `-c 16384 -np 2`. The KV cache and compute buffers add 135 
   the distillation run.
 - `scripts/dual-mode/q4-study/`: the scripts that produced these results. Run them from the workspace root, through the
   workspace launcher.
+
+The [recovery study](recovery/README.md) covers the corrected adapter training, the optional token-table variant and the broader decision tests.

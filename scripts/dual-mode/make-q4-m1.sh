@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # From the prepared workspace: ./run-limited.sh bash engine/scripts/dual-mode/make-q4-m1.sh BUILD_BIN_DIR
-# Build the default Q4 M1 backbone from Google's BF16 GGUF with Unsloth's importance matrix and the pinned tensor types of
+# Build the optional Q4 M1 backbone from Google's BF16 GGUF with Unsloth's importance matrix and the pinned tensor types of
 # q4-m1.types: per-layer table Q3_K, attention Q8_0, FFN Q6_K, stock Q6_K tensors Q8_0, all other tensors as in Unsloth's Q4_K_M.
 # The file is no larger than Unsloth's Q4_K_M (3 106 738 272 bytes).
 set -euo pipefail

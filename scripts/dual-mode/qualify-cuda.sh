@@ -11,13 +11,12 @@ mkdir "$out"
 root=$PWD
 py="$root/.venv/bin/python"
 scripts=engine/scripts/dual-mode
-bin=${DUAL_MODE_BIN:-build-cuda-ada/bin}
-baseline_dir=${DUAL_MODE_BASELINE:-build-baseline-cuda}
+bin=${DUAL_MODE_BIN:-build-cuda-sync/bin}
+baseline_dir=${DUAL_MODE_BASELINE:-build-baseline-cuda-sync}
 baseline=$baseline_dir/build/bin/test-dual-mode
 bundle=models/d1a
 q8=models/gemma/gemma-4-E2B-it-Q8_0.gguf
 wsp=models/gemma/gemma-Q4_K_M-refit.gguf
-m1=models/gemma/gemma-4-E2B-it-Q4_M1.gguf
 bf16=models/gemma/gemma-4-E2B-it-BF16.gguf
 export HF_HUB_OFFLINE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2
 export LD_LIBRARY_PATH="$root/tools-local/cuda-12.4/lib"
@@ -60,12 +59,12 @@ run "$py" "$scripts/compare-trace.py" "$out/native-trace" "$bundle" --reference 
 
 run env PYTHONPATH="$root/reference/d1a/clients/python" "$py" "$scripts/check-http.py" \
     "$bin/llama-server" "$q8" "$bundle" "$out/http" --d1a-sdk --stream-concurrency --llm-only
-# Q8 is the parity reference; Q4 M1 is the default backbone of the distribution.
+# Exercise the Q8 parity reference and the default WSP backbone.
 run env PYTHONPATH="$root/reference/d1a/clients/python" "$py" "$scripts/check-http.py" \
-    "$bin/llama-server" "$m1" "$bundle" "$out/Q4_M1-http" --d1a-sdk --stream-concurrency --llm-only
-for model in "$q8" "$m1"; do
+    "$bin/llama-server" "$wsp" "$bundle" "$out/Q4_WSP-http" --d1a-sdk --stream-concurrency --llm-only
+for model in "$q8" "$wsp"; do
     stress="$out/stress.jsonl"
-    if [[ $model == "$m1" ]]; then stress="$out/Q4_M1-stress.jsonl"; fi
+    if [[ $model == "$wsp" ]]; then stress="$out/Q4_WSP-stress.jsonl"; fi
     run "$bin/test-dual-mode" --stress 8 -m "$model" --decision-adapter "$bundle/adapter-f32.gguf" \
         --decision-head "$bundle/head-f32.gguf" --decision-config "$bundle/decision-config.json" \
         -c 2048 -np 2 -b 256 -ub 128 -t 2 --threads-batch 2 --device CUDA0 -ngl 99 --jinja --reasoning off \

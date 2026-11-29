@@ -47,7 +47,15 @@ def add_qualification(directory, stage, quant, backbone_sha):
         raise ValueError(f"the RTX qualification must match the {quant} distribution")
     if not (directory / "finished").is_file():
         raise ValueError("incomplete or failed RTX qualification")
-    calculated = subprocess.check_output([sys.executable, HERE / "qualification-results.py", directory])
+    measured_default = report.get("default_backbone", "Q8_0")
+    if quant != measured_default and quant != "Q8_0":
+        raise ValueError(f"qualification covers Q8_0 and {measured_default}, not {quant}")
+    calculated = subprocess.check_output([sys.executable, HERE / "qualification-results.py", directory,
+                                          "--default-backbone", measured_default])
+    # The first WSP qualification used WSP-prefixed names for the same measured fields.
+    if "q4_wsp_backbone_buffer_bytes" in report:
+        report["default_backbone_buffer_bytes"] = report.pop("q4_wsp_backbone_buffer_bytes")
+        report["default_acceptance"] = {k.removeprefix("q4_wsp_"): v for k, v in report["default_acceptance"].items()}
     if json.loads(calculated) != report:
         raise ValueError("stored qualification summary differs from its underlying measurements")
     case_digest = digest(directory / "cases.jsonl")
@@ -60,8 +68,9 @@ def add_qualification(directory, stage, quant, backbone_sha):
             f"The native {quant} evaluation used {run['device']}. Recreate the 108 public requests with "
             "`engine/scripts/dual-mode/make-cases.py` from the revisions in `reference-sources.json` "
             f"in the same scripts directory. The SHA-256 of the JSONL input is `{case_digest}`. "
-            "The per-suite results and warm generation timings are in "
-            "`decision-metrics.json` and `chat-metrics.json`. See `qualification.json` for the "
+            f"`decision-metrics.json` contains the per-suite {quant} decision results. "
+            "`chat-metrics.json` compares warm generation on Q8_0 between the upstream and hybrid engines. "
+            "See `qualification.json` for the "
             "precision comparisons, measured host and device memory and numerical acceptance checks.")
 
 
@@ -77,7 +86,7 @@ def assemble(workspace, stage, quant, with_mmproj, qualification=None, also=(), 
     base_sha = sha_of[base.name]
     artifacts = [(base, base_sha), (decision / "adapter-f32.gguf", spec["adapter_sha256"]),
                  (decision / "head-f32.gguf", spec["head_sha256"])]
-    alternatives = [q for q in dict.fromkeys(also) if q != quant]
+    alternatives = [q for q in dict.fromkeys(("Q4_WSP", "Q4_K_M", *also)) if q != quant]
     for alt in alternatives:
         name = backbone_name(alt)
         artifacts.append((base.parent / name, sha_of[name]))
@@ -171,8 +180,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--quant", default="Q4_M1", choices=QUANTS, help="default backbone of the bundle")
-    parser.add_argument("--also", nargs="*", default=[], choices=QUANTS, help="alternative backbones to include")
+    parser.add_argument("--quant", default="Q4_WSP", choices=QUANTS, help="default backbone of the bundle")
+    parser.add_argument("--also", nargs="*", default=["Q4_M1", "Q8_0"], choices=QUANTS, help="alternative backbones to include")
     parser.add_argument("--mmproj", action="store_true", help="include the pinned F16 Gemma projector")
     parser.add_argument("--qualification", type=Path, help="attach a completed NVIDIA qualification of the default backbone")
     parser.add_argument("--notes", type=Path, help="Markdown section added to the model card before the validation")

@@ -4,14 +4,14 @@ import json
 from pathlib import Path
 
 # The default backbone of the distribution: it must work in both modes; its agreement with D1A is reported, not gated.
-DEFAULT = "Q4_M1"
+DEFAULT = "Q4_WSP"
 
 
 def read(path):
     return json.loads(path.read_text())
 
 
-def summarize(directory):
+def summarize(directory, default=DEFAULT):
     stress = [json.loads(s) for s in (directory / "stress.jsonl").read_text().splitlines()]
     buffers = next(r["backend_memory"] for r in stress if r.get("phase") == "after_load")
     base_bytes = sum(row["model_bytes"] for row in buffers)
@@ -23,7 +23,12 @@ def summarize(directory):
     runs = read(directory / "chat/runs.json")
     mixed = next(r for r in stress if "completed_mixed_requests" in r)
     precisions = {}
-    for quant in ("BF16", "Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M", "Q4_WSP", DEFAULT):
+    quants = ["BF16", "Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M"]
+    if default != "Q8_0" or (directory / "Q4_WSP").exists():
+        quants.append("Q4_WSP")
+    if default == "Q4_M1" or (directory / "Q4_M1").exists():
+        quants.append("Q4_M1")
+    for quant in quants:
         suites = read(directory / quant / "metrics.json")
         precisions[quant] = {
             name: dict(cases=s["n"], outside_boundary_cases=s["outside_boundary_n"],
@@ -52,11 +57,17 @@ def summarize(directory):
                   reference_logits=len(runs) == 4 and len({r["fingerprint"] for r in runs}) == 1,
                   warm_trials=generation["hybrid"]["n"] == generation["upstream"]["n"] == 24,
                   encoding_parity=read(directory / "encoding.json")["matching_causal_rows"] == 124)
-    default_stress = [json.loads(s) for s in (directory / f"{DEFAULT}-stress.jsonl").read_text().splitlines()]
+    report = dict(q8_acceptance=checks, precision_by_suite=precisions, q8_backbone_buffer_bytes=base_bytes,
+                  q8_decision_buffer_bytes=extra, q8_stable_tensor_allocations=allocations,
+                  q8_modeled_equal_backbone_weight_saving_fraction=saving, bf16_sampled_memory_bytes=memory,
+                  q8_median_decode_change_percent=throughput)
+    if default == "Q8_0":
+        return report
+    default_stress = [json.loads(s) for s in (directory / f"{default}-stress.jsonl").read_text().splitlines()]
     default_buffers = next(r["backend_memory"] for r in default_stress if r.get("phase") == "after_load")
     default_mixed = next(r for r in default_stress if "completed_mixed_requests" in r)
-    default_http = read(directory / f"{DEFAULT}-http/results.json")
-    default_suites = read(directory / DEFAULT / "metrics.json")
+    default_http = read(directory / f"{default}-http/results.json")
+    default_suites = read(directory / default / "metrics.json")
     default_checks = dict(
         cases={name: s["n"] for name, s in default_suites.items()} == {"jevbench-original": 72, "kev-v7-test": 24, "strands-v18-generated": 12}
         and all(s["output_tokens"] == 0 for s in default_suites.values()),
@@ -65,17 +76,16 @@ def summarize(directory):
         mixed_requests=default_mixed["completed_mixed_requests"] == 16 and default_mixed["cancelled_streams"] == 1,
         http_decision_tokens=default_http["decision_generated_tokens"] == 0,
         streaming_overlap=default_http["stream_overlap"]["decision_output_tokens"] == 0)
-    return dict(q8_acceptance=checks, default_backbone=DEFAULT, default_acceptance=default_checks,
-                default_backbone_buffer_bytes=sum(row["model_bytes"] for row in default_buffers),
-                precision_by_suite=precisions, q8_backbone_buffer_bytes=base_bytes,
-                q8_decision_buffer_bytes=extra, q8_stable_tensor_allocations=allocations,
-                q8_modeled_equal_backbone_weight_saving_fraction=saving, bf16_sampled_memory_bytes=memory,
-                q8_median_decode_change_percent=throughput)
+    report.update(default_backbone=default, default_acceptance=default_checks,
+                  default_backbone_buffer_bytes=sum(row["model_bytes"] for row in default_buffers))
+    return report
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    report = summarize(parser.parse_args().directory)
+    parser.add_argument("--default-backbone", choices=["Q8_0", "Q4_M1", "Q4_WSP"], default=DEFAULT)
+    args = parser.parse_args()
+    report = summarize(args.directory, args.default_backbone)
     print(json.dumps(report, indent=2))
-    raise SystemExit(0 if all(report["q8_acceptance"].values()) and all(report["default_acceptance"].values()) else 1)
+    raise SystemExit(0 if all(report["q8_acceptance"].values()) and all(report.get("default_acceptance", {}).values()) else 1)

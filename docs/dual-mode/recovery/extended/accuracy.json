@@ -1,0 +1,224 @@
+{
+  "external-mmlupro": {
+    "BF16": 317,
+    "M1-corrected": 319,
+    "M1-token-Q5_K": 316,
+    "n": 998
+  },
+  "external-mmlupro/biology": {
+    "BF16": 33,
+    "M1-corrected": 31,
+    "M1-token-Q5_K": 31,
+    "n": 48
+  },
+  "external-mmlupro/business": {
+    "BF16": 9,
+    "M1-corrected": 9,
+    "M1-token-Q5_K": 10,
+    "n": 58
+  },
+  "external-mmlupro/chemistry": {
+    "BF16": 35,
+    "M1-corrected": 35,
+    "M1-token-Q5_K": 37,
+    "n": 122
+  },
+  "external-mmlupro/computer science": {
+    "BF16": 7,
+    "M1-corrected": 7,
+    "M1-token-Q5_K": 7,
+    "n": 32
+  },
+  "external-mmlupro/economics": {
+    "BF16": 36,
+    "M1-corrected": 37,
+    "M1-token-Q5_K": 36,
+    "n": 71
+  },
+  "external-mmlupro/engineering": {
+    "BF16": 26,
+    "M1-corrected": 25,
+    "M1-token-Q5_K": 25,
+    "n": 81
+  },
+  "external-mmlupro/health": {
+    "BF16": 24,
+    "M1-corrected": 26,
+    "M1-token-Q5_K": 25,
+    "n": 54
+  },
+  "external-mmlupro/history": {
+    "BF16": 9,
+    "M1-corrected": 8,
+    "M1-token-Q5_K": 8,
+    "n": 35
+  },
+  "external-mmlupro/law": {
+    "BF16": 21,
+    "M1-corrected": 21,
+    "M1-token-Q5_K": 19,
+    "n": 101
+  },
+  "external-mmlupro/math": {
+    "BF16": 25,
+    "M1-corrected": 26,
+    "M1-token-Q5_K": 25,
+    "n": 103
+  },
+  "external-mmlupro/other": {
+    "BF16": 23,
+    "M1-corrected": 22,
+    "M1-token-Q5_K": 22,
+    "n": 72
+  },
+  "external-mmlupro/philosophy": {
+    "BF16": 11,
+    "M1-corrected": 13,
+    "M1-token-Q5_K": 13,
+    "n": 47
+  },
+  "external-mmlupro/physics": {
+    "BF16": 26,
+    "M1-corrected": 27,
+    "M1-token-Q5_K": 28,
+    "n": 113
+  },
+  "external-mmlupro/psychology": {
+    "BF16": 32,
+    "M1-corrected": 32,
+    "M1-token-Q5_K": 30,
+    "n": 61
+  },
+  "historical": {
+    "BF16": 96,
+    "M1-corrected": 96,
+    "M1-token-Q5_K": 95,
+    "n": 108
+  },
+  "historical/jevbench-original": {
+    "BF16": 68,
+    "M1-corrected": 68,
+    "M1-token-Q5_K": 68,
+    "n": 72
+  },
+  "historical/kev-v7-test": {
+    "BF16": 20,
+    "M1-corrected": 20,
+    "M1-token-Q5_K": 19,
+    "n": 24
+  },
+  "historical/strands-v18-generated": {
+    "BF16": 8,
+    "M1-corrected": 8,
+    "M1-token-Q5_K": 8,
+    "n": 12
+  },
+  "reserved-kev": {
+    "BF16": 257,
+    "M1-corrected": 256,
+    "M1-token-Q5_K": 255,
+    "n": 320
+  },
+  "reserved-kev/agnews": {
+    "BF16": 18,
+    "M1-corrected": 18,
+    "M1-token-Q5_K": 18,
+    "n": 21
+  },
+  "reserved-kev/amazon": {
+    "BF16": 9,
+    "M1-corrected": 9,
+    "M1-token-Q5_K": 9,
+    "n": 18
+  },
+  "reserved-kev/boolq": {
+    "BF16": 8,
+    "M1-corrected": 8,
+    "M1-token-Q5_K": 8,
+    "n": 8
+  },
+  "reserved-kev/composition_holdout": {
+    "BF16": 15,
+    "M1-corrected": 15,
+    "M1-token-Q5_K": 15,
+    "n": 18
+  },
+  "reserved-kev/contrastive": {
+    "BF16": 37,
+    "M1-corrected": 37,
+    "M1-token-Q5_K": 36,
+    "n": 46
+  },
+  "reserved-kev/dbpedia14": {
+    "BF16": 24,
+    "M1-corrected": 24,
+    "M1-token-Q5_K": 24,
+    "n": 24
+  },
+  "reserved-kev/emotion": {
+    "BF16": 15,
+    "M1-corrected": 15,
+    "M1-token-Q5_K": 15,
+    "n": 25
+  },
+  "reserved-kev/imdb": {
+    "BF16": 5,
+    "M1-corrected": 5,
+    "M1-token-Q5_K": 5,
+    "n": 7
+  },
+  "reserved-kev/mmlu": {
+    "BF16": 11,
+    "M1-corrected": 11,
+    "M1-token-Q5_K": 11,
+    "n": 20
+  },
+  "reserved-kev/mnli": {
+    "BF16": 20,
+    "M1-corrected": 19,
+    "M1-token-Q5_K": 19,
+    "n": 23
+  },
+  "reserved-kev/paws": {
+    "BF16": 5,
+    "M1-corrected": 5,
+    "M1-token-Q5_K": 5,
+    "n": 8
+  },
+  "reserved-kev/qnli": {
+    "BF16": 8,
+    "M1-corrected": 8,
+    "M1-token-Q5_K": 8,
+    "n": 8
+  },
+  "reserved-kev/sciq": {
+    "BF16": 24,
+    "M1-corrected": 24,
+    "M1-token-Q5_K": 24,
+    "n": 25
+  },
+  "reserved-kev/sst5": {
+    "BF16": 11,
+    "M1-corrected": 11,
+    "M1-token-Q5_K": 11,
+    "n": 17
+  },
+  "reserved-kev/trec": {
+    "BF16": 23,
+    "M1-corrected": 23,
+    "M1-token-Q5_K": 23,
+    "n": 23
+  },
+  "reserved-kev/tweet_offensive": {
+    "BF16": 8,
+    "M1-corrected": 8,
+    "M1-token-Q5_K": 8,
+    "n": 8
+  },
+  "reserved-kev/yelp": {
+    "BF16": 16,
+    "M1-corrected": 16,
+    "M1-token-Q5_K": 16,
+    "n": 21
+  }
+}

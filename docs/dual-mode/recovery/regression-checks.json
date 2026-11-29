@@ -1,0 +1,15 @@
+{
+  "qualification_Q8_0": true,
+  "qualification_Q4_WSP": true,
+  "qualification_Q4_M1": true,
+  "resident_default": "release-m1-cuda/gemma-Q4_K_M-refit.gguf",
+  "historical_selection": "M1",
+  "failed_case_replay": {
+    "retained_cases": 2,
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU"
+  },
+  "replayed_Q4_WSP": 1521,
+  "replayed_Q4_K_M": 1521,
+  "replayed_M1": 1521,
+  "replayed_M1+DISTILLED": 1521
+}

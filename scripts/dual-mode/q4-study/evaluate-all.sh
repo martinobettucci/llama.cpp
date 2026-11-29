@@ -12,7 +12,9 @@ bench=benchmarks/s1-bench
 export HF_HUB_OFFLINE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=2 LD_LIBRARY_PATH="$root/tools-local/cuda-12.4/lib"
 mkdir -p "$out"
 run() { printf '%s %s\n' "$(date -Iseconds)" "$(printf '%q ' "$@")" >> "$out/commands.log"; "$@"; }
-for split in test development; do
+read -ra splits <<< "${SPLITS:-development test}"
+for split in "${splits[@]}"; do
+    [[ $split == development || $split == test ]] || { echo "Unknown split $split" >&2; exit 2; }
     if [[ ! -e $out/reference-$split.jsonl ]]; then
         run "$py" "$scripts/reference.py" models/gemma models/d1a "$bench/$split.jsonl" --device cuda --cpu-ple \
             --output "$out/reference-$split.jsonl.part"
@@ -22,9 +24,9 @@ done
 for spec in "$@"; do
     name=${spec%%=*}
     IFS=@ read -r model config adapters <<< "${spec#*=}"
-    for split in ${SPLITS:-development test}; do
+    for split in "${splits[@]}"; do
         dest="$out/$name/$split"
-        [[ -e $dest ]] && continue
+        [[ -s $dest/run.json && -s $dest/metrics.json ]] && continue
         mkdir -p "$out/$name"
         run "$py" "$scripts/evaluate.py" "$bin/test-dual-mode" "$model" "${adapters:-models/d1a}" "$bench/$split.jsonl" "$dest" \
             --device CUDA0 --threads 2 --ctx 16384 --reference "$out/reference-$split.jsonl" ${config:+--config "$config"}

@@ -22,8 +22,7 @@ for f in $v/gemma-Q4-*.gguf; do n=$(basename "$f" .gguf); specs+=("${n#gemma-Q4-
 SPLITS=development bash engine/scripts/dual-mode/q4-study/evaluate-all.sh benchmarks/s1-results "${specs[@]}"
 gen=(BF16=$g/gemma-4-E2B-it-BF16.gguf Q8_0=$g/gemma-4-E2B-it-Q8_0.gguf Q4_K_M=$g/gemma-4-E2B-it-Q4_K_M.gguf Q4_WSP=$g/gemma-Q4_K_M-refit.gguf)
 for f in $v/gemma-Q4-*.gguf; do n=$(basename "$f" .gguf); gen+=("${n#gemma-Q4-}=$f"); done
-[[ -e benchmarks/q4v2-gen-development/summary.json ]] || \
-    "$py" -I engine/scripts/dual-mode/q4-study/gen_kl.py build-cuda-sync/bin/llama-perplexity benchmarks/s1-bench/development.jsonl 8 \
+"$py" -I engine/scripts/dual-mode/q4-study/gen_kl.py build-cuda-sync/bin/llama-perplexity benchmarks/s1-bench/development.jsonl 8 \
         benchmarks/q4v2-gen-development "${gen[@]}"
 [[ -e benchmarks/q4v2-distill/mapping-bf16.json ]] || { mkdir -p benchmarks/q4v2-distill
     "$py" -I engine/scripts/dual-mode/q4-study/distill.py check $g/gemma-4-E2B-it-BF16.gguf benchmarks/q4v2-distill/mapping-bf16.json; }
@@ -32,5 +31,6 @@ if [[ ! -e benchmarks/q4v2-distill/teacher.jsonl ]]; then
         --output benchmarks/q4v2-distill/teacher.jsonl.part
     mv benchmarks/q4v2-distill/teacher.jsonl.part benchmarks/q4v2-distill/teacher.jsonl
 fi
+mkdir -p benchmarks/q4v2-select
 "$py" -I engine/scripts/dual-mode/q4-study/report.py benchmarks/s1-results development benchmarks/q4v2-select/development \
     --gen benchmarks/q4v2-gen-development/summary.json --sizes benchmarks/q4v2-variants/sizes.json

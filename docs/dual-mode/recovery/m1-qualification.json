@@ -1,0 +1,220 @@
+{
+  "q8_acceptance": {
+    "q8_reference": true,
+    "q8_gpu_weights": true,
+    "stable_weight_addresses": true,
+    "decision_overhead": true,
+    "equal_backbone_weight_saving": true,
+    "chat_throughput": true,
+    "http_decision_tokens": true,
+    "streaming_overlap": true,
+    "mixed_requests": true,
+    "reference_logits": true,
+    "warm_trials": true,
+    "encoding_parity": true
+  },
+  "default_backbone": "Q4_M1",
+  "default_acceptance": {
+    "cases": true,
+    "gpu_weights": true,
+    "stable_weight_addresses": true,
+    "mixed_requests": true,
+    "http_decision_tokens": true,
+    "streaming_overlap": true
+  },
+  "default_backbone_buffer_bytes": 3246500224,
+  "precision_by_suite": {
+    "BF16": {
+      "jevbench-original": {
+        "cases": 72,
+        "outside_boundary_cases": 72,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      },
+      "kev-v7-test": {
+        "cases": 24,
+        "outside_boundary_cases": 22,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      },
+      "strands-v18-generated": {
+        "cases": 12,
+        "outside_boundary_cases": 11,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      }
+    },
+    "Q8_0": {
+      "jevbench-original": {
+        "cases": 72,
+        "outside_boundary_cases": 72,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      },
+      "kev-v7-test": {
+        "cases": 24,
+        "outside_boundary_cases": 22,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      },
+      "strands-v18-generated": {
+        "cases": 12,
+        "outside_boundary_cases": 11,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      }
+    },
+    "Q6_K": {
+      "jevbench-original": {
+        "cases": 72,
+        "outside_boundary_cases": 72,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      },
+      "kev-v7-test": {
+        "cases": 24,
+        "outside_boundary_cases": 22,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      },
+      "strands-v18-generated": {
+        "cases": 12,
+        "outside_boundary_cases": 11,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      }
+    },
+    "Q5_K_M": {
+      "jevbench-original": {
+        "cases": 72,
+        "outside_boundary_cases": 72,
+        "agreement": 0.9861111111111112,
+        "accuracy_delta": -0.01388888888888884,
+        "passes": false
+      },
+      "kev-v7-test": {
+        "cases": 24,
+        "outside_boundary_cases": 22,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      },
+      "strands-v18-generated": {
+        "cases": 12,
+        "outside_boundary_cases": 11,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      }
+    },
+    "Q4_K_M": {
+      "jevbench-original": {
+        "cases": 72,
+        "outside_boundary_cases": 72,
+        "agreement": 0.9861111111111112,
+        "accuracy_delta": -0.01388888888888884,
+        "passes": false
+      },
+      "kev-v7-test": {
+        "cases": 24,
+        "outside_boundary_cases": 22,
+        "agreement": 0.9545454545454546,
+        "accuracy_delta": -0.08333333333333337,
+        "passes": false
+      },
+      "strands-v18-generated": {
+        "cases": 12,
+        "outside_boundary_cases": 11,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      }
+    },
+    "Q4_WSP": {
+      "jevbench-original": {
+        "cases": 72,
+        "outside_boundary_cases": 72,
+        "agreement": 0.9861111111111112,
+        "accuracy_delta": -0.01388888888888884,
+        "passes": false
+      },
+      "kev-v7-test": {
+        "cases": 24,
+        "outside_boundary_cases": 22,
+        "agreement": 0.9545454545454546,
+        "accuracy_delta": -0.08333333333333337,
+        "passes": false
+      },
+      "strands-v18-generated": {
+        "cases": 12,
+        "outside_boundary_cases": 11,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      }
+    },
+    "Q4_M1": {
+      "jevbench-original": {
+        "cases": 72,
+        "outside_boundary_cases": 72,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      },
+      "kev-v7-test": {
+        "cases": 24,
+        "outside_boundary_cases": 22,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      },
+      "strands-v18-generated": {
+        "cases": 12,
+        "outside_boundary_cases": 11,
+        "agreement": 1.0,
+        "accuracy_delta": 0.0,
+        "passes": true
+      }
+    }
+  },
+  "q8_backbone_buffer_bytes": 5460355456,
+  "q8_decision_buffer_bytes": 99782448,
+  "q8_stable_tensor_allocations": 602,
+  "q8_modeled_equal_backbone_weight_saving_fraction": 0.49547286837619403,
+  "bf16_sampled_memory_bytes": {
+    "A": {
+      "peak_pss": 5103580160,
+      "peak_vram": 2457862144
+    },
+    "B": {
+      "peak_pss": 6633995264,
+      "peak_vram": 5184159744
+    },
+    "C": {
+      "peak_pss": 11426372608,
+      "peak_vram": 7306477568
+    },
+    "D": {
+      "peak_pss": 5169837056,
+      "peak_vram": 2493513728
+    },
+    "E": {
+      "peak_pss": 5363688448,
+      "peak_vram": 2535456768
+    },
+    "F": {
+      "peak_pss": 5372343296,
+      "peak_vram": 2537553920
+    }
+  },
+  "q8_median_decode_change_percent": -0.05013318176743109
+}

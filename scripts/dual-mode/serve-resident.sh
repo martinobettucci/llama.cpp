@@ -4,7 +4,7 @@ binary=${1:?Usage: serve-resident.sh SERVER BUNDLE [llama-server options]}
 bundle=${2:?Missing GGUF bundle directory}
 shift 2
 export LLAMA_ARG_PORT=${LLAMA_ARG_PORT:-8080}
-model=${DUAL_MODE_MODEL:-$bundle/gemma-4-E2B-it-Q4_M1.gguf}
+model=${DUAL_MODE_MODEL:-$bundle/gemma-Q4_K_M-refit.gguf}
 config=${DUAL_MODE_CONFIG:-$bundle/decision-config.json}
 exec "$binary" -m "$model" --alias gemma \
     --decision-adapter "$bundle/adapter-f32.gguf" --decision-head "$bundle/head-f32.gguf" \

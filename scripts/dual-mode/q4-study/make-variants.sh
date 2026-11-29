@@ -41,12 +41,20 @@ variant M2 ple=q4_k attn=q5_k ffn=q5_k
 variant M3 ple=q3_k attn=q6_k ffn=q6_k q6=q6_k
 if [[ ! -e $dest/gemma-Q4-AUTO.gguf ]]; then
     run "$q" --imatrix "$imx" --target-size "$budget" --state-file "$log/AUTO.bpw_state" "$bf16" "$dest/gemma-Q4-AUTO.gguf.part" Q4_K_M 2 \
-        > "$log/AUTO.log" 2>&1 || echo "AUTO failed, see $log/AUTO.log"
-    [[ -e $dest/gemma-Q4-AUTO.gguf.part ]] && mv "$dest/gemma-Q4-AUTO.gguf.part" "$dest/gemma-Q4-AUTO.gguf"
+        > "$log/AUTO.log" 2>&1
+    mv "$dest/gemma-Q4-AUTO.gguf.part" "$dest/gemma-Q4-AUTO.gguf"
 fi
 if [[ ! -e $dest/gemma-Q4-WSP11.gguf ]]; then
+    if [[ -e $dest/gemma-Q4-WSP11.gguf.part || -e $log/WSP11.json.part ]]; then
+        saved=$(mktemp -d "$log/interrupted-WSP11-XXXXXXXX")
+        for part in "$dest/gemma-Q4-WSP11.gguf.part" "$log/WSP11.json.part"; do
+            [[ ! -e $part ]] || mv "$part" "$saved/"
+        done
+    fi
     run "$py" -I engine/scripts/dual-mode/q4-study/refit_weighted.py "$stock" "$bf16" "$imx" \
-        "$dest/gemma-Q4-WSP11.gguf" "$log/WSP11.json" > "$log/WSP11.log"
+        "$dest/gemma-Q4-WSP11.gguf.part" "$log/WSP11.json.part" > "$log/WSP11.log"
+    mv "$log/WSP11.json.part" "$log/WSP11.json"
+    mv "$dest/gemma-Q4-WSP11.gguf.part" "$dest/gemma-Q4-WSP11.gguf"
 fi
 "$py" -I - "$dest" "$budget" "$log/sizes.json" <<'PY'
 import hashlib, json, sys

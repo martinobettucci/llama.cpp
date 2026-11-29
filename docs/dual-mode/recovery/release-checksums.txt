@@ -1,0 +1,17 @@
+D1A-provenance.json: OK
+LICENSE.llama.cpp: OK
+LICENSE.weights: OK
+NOTICE.D1A: OK
+README.md: OK
+adapter-f32.gguf: OK
+chat-metrics.json: OK
+decision-config.json: OK
+decision-metrics.json: OK
+gemma-4-E2B-it-Q4_K_M.gguf: OK
+gemma-4-E2B-it-Q4_M1.gguf: OK
+gemma-4-E2B-it-Q8_0.gguf: OK
+gemma-Q4_K_M-refit.gguf: OK
+head-f32.gguf: OK
+inference-source.tar.gz: OK
+mmproj-F16.gguf: OK
+qualification.json: OK

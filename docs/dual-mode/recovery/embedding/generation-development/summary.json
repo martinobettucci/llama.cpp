@@ -1,0 +1,40 @@
+{
+  "split": "benchmarks/s1-bench/development.jsonl",
+  "context": 512,
+  "chunks": 8,
+  "scored_tokens": 2040,
+  "corpus_sha256": "04e637e8ab2b57ec548872aa20105bafaed23ac524a0c19f970d987f73d50796",
+  "base_gpu_layers": "auto",
+  "models": {
+    "BF16": {
+      "model": "models/gemma/gemma-4-E2B-it-BF16.gguf",
+      "sha256": "1eafd61d010ce8ca09db38f370aadd64c6d792db269c365ad0d9ea2709701890",
+      "bytes": 9311305568,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1779.26,
+      "perplexity": 44.1153
+    },
+    "M1": {
+      "model": "release-m1-cuda/gemma-4-E2B-it-Q4_M1.gguf",
+      "sha256": "bedd5e2e1636ab439c53848f3ea1fd32942f41d5838a0cb6d72feb74f7d43149",
+      "bytes": 3035824192,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1917.6,
+      "perplexity": 44.695518,
+      "mean_kl": 0.020743,
+      "kl_p99": 0.211713,
+      "top_token_percent": 95.392
+    },
+    "M1-token-Q5_K": {
+      "model": "benchmarks/recovery-audit/embedding/gemma-M1-token-Q5_K.gguf",
+      "sha256": "b3c47d0260be0d8866a8ac0e602f2bdca4fd9385c5e6f966d9ed99bb6804f51a",
+      "bytes": 3086155840,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "cuda_model_mib": 1965.6,
+      "perplexity": 44.614472,
+      "mean_kl": 0.016225,
+      "kl_p99": 0.16442,
+      "top_token_percent": 95.392
+    }
+  }
+}
