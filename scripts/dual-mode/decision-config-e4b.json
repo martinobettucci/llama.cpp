@@ -1,0 +1,63 @@
+{
+  "format": "d1a-pointer-v1",
+  "base_revision": "ee0ef6023621cff504d758262d4e04895a5af4a2",
+  "adapter_sha256": "a23846a8e7e1623c3d7569965e2c2bcb48221191e32c5886cea984059c710d3e",
+  "head_sha256": "2a30e88c4637e03b8064b57d932dc816a87becf8abfb795825fa7de415057751",
+  "backbone_sha256": {
+    "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87": "gemma-4-E4B-it-Q4_K_M.gguf",
+    "f8854aa4480df62585a279e7ca0a881554fc18a41c59c4f62642d16a2ae47012": "gemma-4-E4B-it-Q8_0.gguf"
+  },
+  "base_model": "google/gemma-4-E4B-it",
+  "decision_model": "JohnP1/d1a-e4b-it",
+  "decision_revision": "6b107019adc1be61b3398d8c6119ff18f0bdbf48",
+  "adapter": {
+    "type": "LoRA",
+    "dtype": "F32",
+    "rank": 16,
+    "alpha": 32,
+    "scale": 2.0,
+    "target_modules": [
+      "down_proj",
+      "gate_proj",
+      "k_proj",
+      "o_proj",
+      "q_proj",
+      "up_proj",
+      "v_proj"
+    ]
+  },
+  "pointer": {
+    "dtype": "F32",
+    "hidden_size": 2560,
+    "projection_size": 256,
+    "temperature": 1.5511447618337346
+  },
+  "template": {
+    "leading": [
+      2
+    ],
+    "state": 6,
+    "question": 7,
+    "option_start": 8,
+    "option_end": 9,
+    "decision": 10,
+    "order": "BOS state_marker state question_marker instructions (option_start option option_end)+ decision_marker"
+  },
+  "attention": "causal",
+  "question_types": [
+    "choice",
+    "noul",
+    "score"
+  ],
+  "limits": {
+    "max_options": 255,
+    "max_row": "slot context"
+  },
+  "projector_sha256": {
+    "ddf46c21d7078e95338cfc22306b19b276a29a5ad089023449dd54d4b6170a51": "mmproj-F16.gguf"
+  },
+  "source_tokenizers_sha256": {
+    "google/gemma-4-E4B-it": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f",
+    "JohnP1/d1a-e4b-it": "cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"
+  }
+}

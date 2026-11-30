@@ -28,6 +28,11 @@ struct server_prompt {
     // TODO: slot files do not store it
     std::vector<common_adapter_lora_info> lora;
 
+    // Position range of this resident or saved sequence, captured before scheduling its successor.
+    int32_t swa_window = -1;
+    llama_pos pos_min = -1;
+    int32_t reusable_prefix(const server_tokens & incoming, int32_t limit) const;
+
     void clear() {
         tokens.clear();
         checkpoints.clear();
@@ -42,6 +47,8 @@ struct server_prompt {
             tokens.clone(),
             checkpoints,
             lora,
+            swa_window,
+            pos_min,
         };
     }
 
@@ -85,6 +92,8 @@ struct server_prompt_cache {
 
     std::list<server_prompt_cache_state> states;
 
+    bool prefer_longest_prefix = false;
+
     // in bytes, 0 = no limit
     size_t limit_size = 0;
 
@@ -95,17 +104,18 @@ struct server_prompt_cache {
 
     size_t n_tokens() const;
 
-    server_prompt_cache_state * alloc(const server_prompt & prompt, size_t state_size_main, size_t state_size_drft);
+    server_prompt_cache_state * alloc(const server_prompt & prompt, size_t state_size_main, size_t state_size_drft,
+                                    const server_prompt_cache_state * preserve = nullptr);
 
     // the cached state that is a better starting point than `prompt` for `tokens_new`, states.end() if none
     // lcp: the common prefix of that state with `tokens_new`
     // lora_new: the lora config of the new prompt, the states made with another config are skipped
-    std::list<server_prompt_cache_state>::const_iterator find_better(const server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, int & lcp) const;
+    std::list<server_prompt_cache_state>::const_iterator find_better(const server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, int & lcp, int32_t prefix_limit) const;
 
-    bool has_better(const server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new) const;
+    bool has_better(const server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, int32_t prefix_limit) const;
 
     // restore the result of find_better into the slot `id_slot`
-    bool load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot);
+    bool load(server_prompt & prompt, const server_tokens & tokens_new, const std::vector<common_adapter_lora_info> & lora_new, llama_context * ctx_tgt, llama_context * ctx_dft, int32_t id_slot, int32_t prefix_limit);
 
     void update();
 };
@@ -132,6 +142,7 @@ struct server_slot_plan {
 // decides only, the caller applies the plan
 struct server_slot_sched {
     float slot_prompt_similarity = 0.0f;
+    bool prefer_longest_prefix = false;
 
     // idle slots that lose the least by being reused: empty slots first, then the least recently used ones
     std::vector<int> get_free_slots(const std::vector<server_slot_info> & slots, size_t n_slots_needed, int exclude_id_slot) const;

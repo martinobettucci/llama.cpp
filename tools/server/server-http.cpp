@@ -24,6 +24,7 @@ class server_http_context::Impl {
 public:
     std::vector<std::unique_ptr<httplib::Server>> servers;
     std::vector<std::string> hosts;
+    std::vector<std::string> api_keys;
     std::vector<std::thread> threads; // one thread per listener
     std::unique_ptr<httplib::ThreadPool> pool; // single pool shared among all listeners
     int n_threads_http = 0;
@@ -195,6 +196,22 @@ struct gcp_params {
     }
 };
 
+// A process-local principal index can follow requests into the KV cache without storing credentials there.
+static size_t api_key_principal(const httplib::Request & req, const std::vector<std::string> & keys) {
+    if (keys.empty()) {
+        return 0;
+    }
+    auto key = req.get_header_value("Authorization");
+    if (key.empty()) {
+        key = req.get_header_value("X-Api-Key");
+    }
+    if (key.compare(0, 7, "Bearer ") == 0) {
+        key.erase(0, 7);
+    }
+    const auto it = std::find(keys.begin(), keys.end(), key);
+    return it == keys.end() ? 0 : 1 + static_cast<size_t>(it - keys.begin());
+}
+
 bool server_http_context::init(const common_params & params) {
     const gcp_params gcp;
 
@@ -212,6 +229,7 @@ bool server_http_context::init(const common_params & params) {
     }
 
     pimpl->hosts = params.hostnames;
+    pimpl->api_keys = params.api_keys;
     size_t n_tcp_hosts = 0;
     for (const auto & host : pimpl->hosts) {
         if (!string_ends_with(host, ".sock")) {
@@ -355,21 +373,7 @@ bool server_http_context::init_listener(const common_params & params) {
             return true;
         }
 
-        // Check for API key in the Authorization header
-        std::string req_api_key = req.get_header_value("Authorization");
-        if (req_api_key.empty()) {
-            // retry with anthropic header
-            req_api_key = req.get_header_value("X-Api-Key");
-        }
-
-        // remove the "Bearer " prefix if needed
-        static std::string prefix = "Bearer ";
-        if (req_api_key.substr(0, prefix.size()) == prefix) {
-            req_api_key = req_api_key.substr(prefix.size());
-        }
-
-        // validate the API key
-        if (std::find(api_keys.begin(), api_keys.end(), req_api_key) != api_keys.end()) {
+        if (api_key_principal(req, api_keys) != 0) {
             return true; // API key is valid
         }
 
@@ -818,7 +822,7 @@ void server_http_context::get(const std::string & path, const server_http_contex
 
 void server_http_context::post(const std::string & path, const server_http_context::handler_t & handler) const {
     handlers.emplace(path, handler);
-    auto callback = [handler](const httplib::Request & req, httplib::Response & res) {
+    auto callback = [this, handler](const httplib::Request & req, httplib::Response & res) {
         std::string body = req.body;
         std::map<std::string, uploaded_file> files;
 
@@ -856,7 +860,8 @@ void server_http_context::post(const std::string & path, const server_http_conte
             build_query_string(req),
             body,
             std::move(files),
-            req.is_connection_closed
+            req.is_connection_closed,
+            api_key_principal(req, pimpl->api_keys)
         });
         server_http_res_ptr response = handler(*request);
         process_handler_response(std::move(request), response, res);

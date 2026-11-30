@@ -80,7 +80,44 @@ static void memory_gate() {
     }
 }
 
+static void check_cache_logits(server_context & server, server_routes & routes, json chat, const json & decision) {
+    chat["max_tokens"] = 1;
+    chat["cache_salt"] = "full-vocabulary-cache-probe";
+    auto * ctx = server.get_llama_context();
+    const int n = llama_vocab_n_tokens(llama_model_get_vocab(llama_get_model(ctx)));
+    auto read = [&](bool use_cache) {
+        chat["cache_prompt"] = use_cache;
+        const auto reply = invoke(routes.post_chat_completions, chat);
+        const int reused = reply.at("timings").at("cache_n").get<int>();
+        require(use_cache ? reused > 0 : reused == 0, "unexpected reused token count in logit probe");
+        // Flush the scheduler before reading its last decode. This dedicated process has one client.
+        for (const auto & slot : invoke(routes.get_slots, json::object())) {
+            require(!slot.at("is_processing").get<bool>(), "logit probe has an active slot");
+        }
+        const auto * values = llama_get_logits_ith(ctx, -1);
+        require(values != nullptr, "missing chat logits");
+        return std::vector<float>(values, values + n);
+    };
+    const auto cold = read(false);
+    const auto isolated = read(true);
+    invoke(routes.post_systemone, decision);
+    const auto interleaved = read(true);
+    double baseline = 0, mixed = 0, switch_delta = 0;
+    for (int i = 0; i < n; ++i) {
+        require(std::isfinite(cold[i]) && std::isfinite(isolated[i]) && std::isfinite(interleaved[i]), "invalid chat logits");
+        baseline = std::max(baseline, std::abs(double(cold[i]) - isolated[i]));
+        mixed = std::max(mixed, std::abs(double(cold[i]) - interleaved[i]));
+        switch_delta = std::max(switch_delta, std::abs(double(isolated[i]) - interleaved[i]));
+    }
+    std::cout << json{{"cache_logits", {{"vocabulary", n}, {"cold_to_isolated_max_abs", baseline},
+        {"cold_to_interleaved_max_abs", mixed}, {"isolated_to_interleaved_max_abs", switch_delta}}}}.dump() << std::endl;
+    // Same warm batch shape and inputs, so the LoRA switch alone should contribute no drift.
+    require(switch_delta <= 1e-5 && mixed <= baseline + 1e-5, "mode switch changed warm chat logits");
+}
+
 int main(int argc, char ** argv) {
+    const bool cache_logits = argc > 1 && std::string(argv[1]) == "--cache-logits";
+    if (cache_logits) { argv[1] = argv[0]; ++argv; --argc; }
     const bool hybrid = std::any_of(argv + 1, argv + argc, [](const char * arg) {
         return std::string(arg) == "--decision-head";
     });
@@ -118,6 +155,10 @@ int main(int argc, char ** argv) {
     common_params params;
     if (!common_params_parse(argc, argv, params, LLAMA_EXAMPLE_SERVER)) {
         return 1;
+    }
+    if (cache_logits) {
+        if (!hybrid) { return 2; }
+        params.endpoint_slots = true;
     }
     common_init();
     llama_backend_init();
@@ -160,6 +201,9 @@ int main(int argc, char ** argv) {
                 "priority":{"type":"score","instructions":"How urgent is this?","criteria":["low","medium","high"]}
             })");
             json request = {{"state", "I was charged twice. Please refund the second payment."}, {"questions", questions}};
+            if (cache_logits) {
+                check_cache_logits(ctx, routes, chat, request);
+            }
             auto decide = [&](const json & input) {
                 const auto result = invoke(routes.post_systemone, input);
                 require(result.at("usage").at("output_tokens") == 0, "decision generated tokens");
@@ -168,17 +212,38 @@ int main(int argc, char ** argv) {
             const auto answers = decide(request);
             if (profile_mode == "decision") { memory_gate(); }
             std::cout << json{{"answers", answers}}.dump() << std::endl;
+            // Verify multiquestion serialization against independent cold forwards with
+            // matching batch geometry. Prefix sharing itself is checked at microbatches
+            // 1 and 128 by check-multi-kv.py, including its effect on probabilities.
+            auto cold_request = request;
+            cold_request["cache_prompt"] = false;
+            const auto cold_answers = decide(cold_request);
             for (const auto & item : questions.items()) {
-                auto single = request;
+                auto single = cold_request;
                 single["questions"] = {{item.key(), item.value()}};
                 auto answer = decide(single).at(item.key());
+                const auto & cold_answer = cold_answers.at(item.key());
+                const auto & shared_answer = answers.at(item.key());
                 if (item.key() == "refund") {
-                    require(std::abs(answer.at("noul").get<double>() - answers.at("refund").at("noul").get<double>()) < 0.001, "grouped noul differs");
+                    const double p = cold_answer.at("noul").get<double>();
+                    require(std::abs(answer.at("noul").get<double>() - p) < 0.001, "cold multiquestion noul differs");
+                    require((p >= 0.5) == (shared_answer.at("noul").get<double>() >= 0.5), "shared prefix changed binary decision");
                 } else {
+                    const auto winner = [](const json & result) {
+                        const auto & values = result.at("probabilities");
+                        return std::max_element(values.begin(), values.end(), [](const json & a, const json & b) {
+                            return a.get<double>() < b.get<double>();
+                        }).key();
+                    };
+                    require(winner(cold_answer) == winner(shared_answer), "shared prefix changed selected option");
                     double total = 0;
                     for (const auto & p : answer.at("probabilities").items()) {
                         double value = p.value().get<double>();
-                        require(std::abs(value - answers.at(item.key()).at("probabilities").at(p.key()).get<double>()) < 0.001, "grouped probabilities differ");
+                        const double grouped = cold_answer.at("probabilities").at(p.key()).get<double>();
+                        if (std::abs(value - grouped) >= 0.001) {
+                            throw std::runtime_error("grouped probabilities differ for " + item.key() + "/" + p.key() +
+                                                     ": grouped=" + std::to_string(grouped) + " single=" + std::to_string(value));
+                        }
                         total += value;
                     }
                     require(std::abs(total - 1) < 1e-6, "probabilities do not sum to one");

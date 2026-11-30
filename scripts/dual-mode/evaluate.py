@@ -28,6 +28,8 @@ def evaluate(args, output):
         extra.extend(["--mmproj", args.mmproj])
     for lora in args.lora:
         extra.extend(["--lora", lora])
+    if args.cold:
+        extra.extend(["--no-cache-prompt", "--cache-ram", "0"])
     cmd = [binary, "--cases", args.cases, "-m", args.backbone, "--decision-adapter", args.decision / "adapter-f32.gguf",
            "--decision-head", args.decision / "head-f32.gguf", "--decision-config", args.config or args.decision / "decision-config.json",
            "-c", str(args.ctx), "-np", "2", "-b", batch, "-ub", ubatch, "-t", str(args.threads),
@@ -62,6 +64,7 @@ if __name__ == "__main__":
     parser.add_argument("cases", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--reference", type=Path)
+    parser.add_argument("--cold", action="store_true", help="evaluate independent cases without prior prompt reuse")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--mmproj", type=Path, help="shared Gemma projector for media evaluation")
     parser.add_argument("--threads", type=int, default=6)

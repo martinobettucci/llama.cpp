@@ -17,7 +17,8 @@ parser.add_argument("checkpoint", type=Path)
 parser.add_argument("output", type=Path)
 args = parser.parse_args()
 config = json.loads((args.checkpoint / "d1a_config.json").read_text())
-if (config["base"] != "google/gemma-4-E2B-it" or config["head_dim"] != 256
+width = {"google/gemma-4-E2B-it": 1536, "google/gemma-4-E4B-it": 2560}.get(config["base"])
+if (width is None or config["head_dim"] != 256
         or config["special_embeddings"] or config["option_isolation"]):
     raise ValueError("unsupported D1A configuration")
 temperature = config["temperature"]
@@ -26,7 +27,7 @@ if not math.isfinite(temperature) or temperature <= 0:
 path = args.checkpoint / "head.safetensors"
 weights = load_file(path)
 expected = {f"{role}.{kind}": shape for role in ("q", "k")
-            for kind, shape in (("weight", (256, 1536)), ("bias", (256,)))}
+            for kind, shape in (("weight", (256, width)), ("bias", (256,)))}
 if set(weights) != set(expected):
     raise ValueError("incomplete or unexpected pointer head")
 writer = gguf.GGUFWriter(args.output, "gemma4")

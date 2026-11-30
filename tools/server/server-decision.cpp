@@ -211,9 +211,11 @@ void server_decision_context::init(const llama_model * model) {
 }
 
 void server_decision_context::init_d1a(const llama_model * model, const std::string & path) {
-    if (decision_meta_str(model, "general.architecture") != "gemma4" || llama_model_n_embd(model) != 1536 ||
-        llama_model_n_layer(model) != 35 || type != COMMON_DECISION_TYPE_NONE) {
-        throw std::runtime_error("D1A requires a generative Gemma 4 E2B backbone");
+    const int width = llama_model_n_embd(model);
+    const int layers = llama_model_n_layer(model);
+    if (decision_meta_str(model, "general.architecture") != "gemma4" ||
+        !((width == 1536 && layers == 35) || (width == 2560 && layers == 42)) || type != COMMON_DECISION_TYPE_NONE) {
+        throw std::runtime_error("D1A requires a generative Gemma 4 E2B or E4B backbone");
     }
     vocab = llama_model_get_vocab(model);
     for (int i = 0; i < 5; ++i) {
@@ -227,7 +229,7 @@ void server_decision_context::init_d1a(const llama_model * model, const std::str
         }
         d1a_delimiters.push_back(id);
     }
-    d1a = std::make_unique<server_d1a_head>(path);
+    d1a = std::make_unique<server_d1a_head>(path, width);
     n_options_max = 255;
     temperatures = {{"choice", d1a->temperature}, {"score", d1a->temperature}, {"noul", d1a->temperature}};
 }

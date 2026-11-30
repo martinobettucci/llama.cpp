@@ -355,6 +355,30 @@ static void test_server_prompt_reuse(testing & t) {
         return res;
     };
 
+    t.test("dual route selects the longest restorable prefix", [&](testing & t) {
+        auto live = make_prompt({});
+        live.swa_window = 32;
+        live.pos_min = 79;
+        live.tokens.cache_salt = "client-a";
+        auto incoming = live.tokens.clone();
+        incoming.set_token(75, 999);
+        auto shorter = make_prompt({});
+        shorter.swa_window = 32;
+        shorter.pos_min = 0;
+        shorter.tokens.cache_salt = "client-a";
+        shorter.tokens.keep_first(60);
+        server_prompt_cache cache(1, 1024);
+        cache.prefer_longest_prefix = true;
+        cache.states.push_back({shorter.clone(), {}});
+        int lcp = 0;
+        auto best = cache.find_better(live, incoming, {}, lcp, 109);
+        t.assert_true("unrestorable longer slot loses to saved prefix", best != cache.states.end());
+        t.assert_equal("actual reusable length", 60, lcp);
+        t.assert_equal("readout boundary", 20, shorter.reusable_prefix(incoming, 20));
+        incoming.cache_salt = "client-b";
+        t.assert_equal("scope survives snapshot clone", 0, shorter.clone().reusable_prefix(incoming, 109));
+    });
+
     t.test("recurrent", [&](testing & t) {
         // a recurrent state holds one position: the live state is at 109, n_swa is 0
         const auto prompt = make_prompt({{95, 95}, {99, 99}, {105, 105}});

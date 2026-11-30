@@ -2,6 +2,7 @@
 #include <atomic>
 #include <thread>
 #include "base64.hpp"
+#include "hash/hash.h"
 #include "server-chat.h"
 #include "server-common.h"
 #include "server-decision.h"
@@ -24,6 +25,7 @@
 #include "mtmd.h"
 #include "mtmd-helper.h"
 #include "base64.hpp"
+#include "hash/hash.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -342,6 +344,7 @@ struct server_slot {
     bool has_next_token = true;
     bool has_new_line   = false;
     bool truncated      = false;
+    bool discard_shifted_kv = false;
 
     stop_type stop;
 
@@ -352,7 +355,7 @@ struct server_slot {
 
     server_prompt prompt;
 
-    bool prompt_save(server_prompt_cache & prompt_cache) const {
+    bool prompt_save(server_prompt_cache & prompt_cache, const server_prompt_cache_state * preserve = nullptr) const {
         if (prompt.tokens.size() == 0) {
             return false;
         }
@@ -367,11 +370,14 @@ struct server_slot {
         SRV_TRC(" - saving prompt with length %d, total state size = %.3f MiB (draft: %.3f MiB)\n",
                 (int) prompt.tokens.size(), cur_size / (1024.0 * 1024.0), cur_size_dft / (1024.0 * 1024.0));
 
-        auto * cur = prompt_cache.alloc(prompt, cur_size_tgt, cur_size_dft);
+        auto * cur = prompt_cache.alloc(prompt, cur_size_tgt, cur_size_dft, preserve);
         if (cur == nullptr) {
             return false;
         }
 
+        if (prompt.swa_window >= 0) {
+            cur->prompt.pos_min = llama_memory_seq_pos_min(llama_get_memory(ctx_tgt), id);
+        }
         const size_t n_tgt = llama_state_seq_get_data_ext(ctx_tgt, cur->data.main.data(), cur_size_tgt, id, LLAMA_STATE_SEQ_FLAGS_NONE);
         const size_t n_dft = ctx_dft ? llama_state_seq_get_data_ext(ctx_dft, cur->data.drft.data(), cur_size_dft, id, LLAMA_STATE_SEQ_FLAGS_NONE) : 0;
         if (n_tgt != cur_size_tgt || n_dft != cur_size_dft) {
@@ -385,8 +391,8 @@ struct server_slot {
         return true;
     }
 
-    bool prompt_load(server_prompt_cache & prompt_cache, const server_tokens & tokens, const std::vector<common_adapter_lora_info> & lora_new) {
-        bool res = prompt_cache.load(prompt, tokens, lora_new, ctx_tgt, ctx_dft, id);
+    bool prompt_load(server_prompt_cache & prompt_cache, const server_tokens & tokens, const std::vector<common_adapter_lora_info> & lora_new, int32_t prefix_limit) {
+        bool res = prompt_cache.load(prompt, tokens, lora_new, ctx_tgt, ctx_dft, id, prefix_limit);
         if (!res) {
             SLT_WRN(*this, "%s", "failed to load prompt from cache\n");
         }
@@ -683,6 +689,10 @@ struct server_slot {
 
             state = SLOT_STATE_IDLE;
 
+            if (discard_shifted_kv) {
+                prompt_clear();
+                discard_shifted_kv = false;
+            }
             // do not keep context of the child slots - the parent's context is enough
             // nor of the stateless slots - no task ever reuses it
             if (task->is_child() || task->is_stateless() || audio_stream || task->type == SERVER_TASK_TYPE_REALTIME) {
@@ -694,6 +704,9 @@ struct server_slot {
                 prompt_clear();
             }
 
+            if (prompt.swa_window >= 0 && !prompt.tokens.empty()) {
+                prompt.pos_min = llama_memory_seq_pos_min(llama_get_memory(ctx_tgt), id);
+            }
             callback_on_reset(*this);
 
             reset();
@@ -1233,6 +1246,7 @@ private:
         load_progress_data load_progress_spec  (this, "spec_model");
 
         const bool is_resume = sleeping;
+        server_d1a_profile d1a_profile{};
 
         params_base = params;
         if (params.decision_adapter.empty() != params.decision_head.empty()) {
@@ -1246,7 +1260,7 @@ private:
         if (!params.decision_adapter.empty()) {
             const std::filesystem::path dir = std::filesystem::path(params.decision_head).parent_path();
             try {
-                server_d1a_check_bundle(params.decision_config.empty() ? (dir / "decision-config.json").string() : params.decision_config,
+                d1a_profile = server_d1a_check_bundle(params.decision_config.empty() ? (dir / "decision-config.json").string() : params.decision_config,
                         params.model.path, params.decision_adapter, params.decision_head, params.mmproj.path);
             } catch (const std::exception & e) {
                 SRV_ERR("failed to verify decision bundle: %s\n", e.what());
@@ -1261,9 +1275,6 @@ private:
                 params_base.lora_adapters.push_back({params.decision_adapter, 0.0f, "", "", nullptr});
             }
             params_base.pooling_type = LLAMA_POOLING_TYPE_NONE;
-            // The saved prompt cache has no adapter identity.
-            params_base.cache_ram_mib = 0;
-            params_base.cache_idle_slots = false;
         }
         const auto output_limits = server_output_limits(params_base);
         params_base.n_outputs_max = output_limits.total;
@@ -1380,6 +1391,9 @@ private:
             decision.init(model_tgt);
             if (!params.decision_head.empty()) {
                 decision.init_d1a(model_tgt, params.decision_head);
+                if (decision.d1a->width != d1a_profile.width || decision.d1a->temperature != d1a_profile.temperature) {
+                    throw std::runtime_error("decision config disagrees with the loaded backbone and head");
+                }
             }
         } catch (const std::exception & e) {
             SRV_ERR("failed to init decision model: %s\n", e.what());
@@ -1499,9 +1513,16 @@ private:
 
         // the min position of a hybrid memory is the position of its recurrent state, not the start of the SWA window
         n_swa_reuse = llama_model_is_recurrent(model_tgt) || llama_model_is_hybrid(model_tgt) ? 0 : n_swa;
+        if (params_base.checkpoint_min_step < 0) {
+            const int checkpoints = std::max(1, params_base.n_ctx_checkpoints);
+            params_base.checkpoint_min_step = decision.d1a && n_swa_reuse > 0
+                ? std::max(n_swa_reuse, (n_ctx_slot() + checkpoints - 1) / checkpoints)
+                : 8192;
+        }
 
         // Necessary similarity of prompt for slot selection
         slot_sched.slot_prompt_similarity = params_base.slot_prompt_similarity;
+        slot_sched.prefer_longest_prefix = decision.d1a != nullptr;
 
         const int n_ctx_train = llama_model_n_ctx_train(model_tgt);
 
@@ -1585,6 +1606,7 @@ private:
             server_slot & slot = slots[i];
 
             slot.id      = i;
+            slot.prompt.swa_window = decision.d1a ? n_swa_reuse : -1;
             slot.ctx_tgt = ctx_tgt;
             slot.ctx_dft = ctx_dft;
             slot.mem.init(ctx_tgt, ctx_dft);
@@ -1669,6 +1691,7 @@ private:
             SRV_TRC("%s", "use `--cache-ram 0` to disable the prompt cache\n");
 
             prompt_cache = std::make_unique<server_prompt_cache>(params_base.cache_ram_mib, n_ctx);
+            prompt_cache->prefer_longest_prefix = decision.d1a != nullptr;
         } else {
             SRV_TRC("%s", "prompt cache is disabled - use `--cache-ram N` to enable it\n");
         }
@@ -1892,11 +1915,16 @@ private:
 
         const int64_t t_start = ggml_time_us();
 
-        slot.prompt_save(*prompt_cache);
-
         const auto lora = get_task_lora(task);
+        const server_prompt_cache_state * preserve = nullptr;
+        if (decision.d1a) {
+            int prefix = 0;
+            const auto it = prompt_cache->find_better(slot.prompt, task.tokens, lora, prefix, task.cache_prefix_limit());
+            if (it != prompt_cache->states.end()) { preserve = &*it; }
+        }
+        slot.prompt_save(*prompt_cache, preserve);
 
-        if (!slot.prompt_load(*prompt_cache, task.tokens, lora)) {
+        if (!slot.prompt_load(*prompt_cache, task.tokens, lora, task.cache_prefix_limit())) {
             slot.prompt_clear();
 
             // with a unified KV cache, the restore can fail because idle slots still hold the cells it needs
@@ -1906,7 +1934,7 @@ private:
 
                 SLT_INF(slot, "%s", "retrying prompt restore after clearing idle slots\n");
 
-                if (!slot.prompt_load(*prompt_cache, task.tokens, lora)) {
+                if (!slot.prompt_load(*prompt_cache, task.tokens, lora, task.cache_prefix_limit())) {
                     slot.prompt_clear();
                 }
             }
@@ -2039,6 +2067,10 @@ private:
             }
         }
 
+        if (slot.prompt.tokens.cache_salt != task.tokens.cache_salt) {
+            slot.prompt_clear();
+            slot.prompt.tokens.cache_salt = task.tokens.cache_salt;
+        }
         slot.prompt.lora = slot.lora;
 
         if (!task.tokens.validate(ctx_tgt)) {
@@ -2545,6 +2577,9 @@ private:
         res->id       = slot.task->id;
         res->index    = slot.task->index;
         res->n_tokens = slot.task->n_tokens();
+
+        res->cached_tokens = slot.stats.n_prompt_cached;
+        res->processed_tokens = slot.stats.n_prompt_processed;
 
         const auto & decision = slot.task->decision;
 
@@ -3852,6 +3887,15 @@ private:
 
                 SLT_WRN(slot, "slot context shift, n_keep = %d, n_left = %d, n_discard = %d\n", n_keep, n_left, n_discard);
 
+                if (decision.d1a && n_discard > 0 && !slot.discard_shifted_kv) {
+                    // Save the original positions. Later tokens attended to discarded history
+                    // and cannot be reused as if the compacted text had been evaluated cold.
+                    if (prompt_cache) {
+                        slot.prompt_save(*prompt_cache);
+                        prompt_cache->update();
+                    }
+                    slot.discard_shifted_kv = true;
+                }
                 slot.mem.seq_rm (slot.id, n_keep            , n_keep + n_discard);
                 slot.mem.seq_add(slot.id, n_keep + n_discard, slot.prompt.tokens.pos_next(), -n_discard);
 
@@ -4180,7 +4224,9 @@ private:
                                     n_past = std::min(n_past, slot.alora_invocation_start - 1);
                                 }
 
-                                const auto n_cache_reuse = slot.task->params.n_cache_reuse;
+                                // Matching suffix tokens can attend to a different history. The dual
+                                // engine only reuses prefixes whose entire causal context matches.
+                                const auto n_cache_reuse = decision.d1a ? 0 : slot.task->params.n_cache_reuse;
 
                                 const bool can_cache_reuse =
                                     llama_memory_can_shift(llama_get_memory(ctx_tgt)) &&
@@ -4427,8 +4473,9 @@ private:
 
                     bool do_checkpoint = params_base.n_ctx_checkpoints > 0;
 
-                    // make checkpoints only for completion tasks
-                    do_checkpoint = do_checkpoint && slot.task->type == SERVER_TASK_TYPE_COMPLETION;
+                    // Causal D1A also needs checkpoints to reuse long states with sliding-window attention.
+                    do_checkpoint = do_checkpoint && (slot.task->type == SERVER_TASK_TYPE_COMPLETION ||
+                            (decision.d1a && slot.task->type == SERVER_TASK_TYPE_DECISION));
 
                     // make a checkpoint of the parts of the memory that cannot be rolled back.
                     // checkpoints are created only if:
@@ -4604,7 +4651,9 @@ private:
                     } else {
                         // skip ordinary mid-prompt checkpoints, unless the batch starts a user
                         // message or we are near the end of the prompt
-                        if (!is_user_start && !near_prompt_end) {
+                        // A long document or decision state can be edited inside a single
+                        // turn. Keep spaced checkpoints there too for the dual-mode cache.
+                        if (!is_user_start && !near_prompt_end && !(decision.d1a && n_swa_reuse > 0)) {
                             do_checkpoint = false;
                         }
                     }
@@ -5394,6 +5443,14 @@ void server_context::set_video_decoder(const mtmd_helper_video_decoder * decoder
 // server_routes
 //
 
+static std::string request_cache_scope(const server_http_req & req, const json & data) {
+    if (data.contains("cache_salt") && !data.at("cache_salt").is_string()) {
+        throw std::invalid_argument("cache_salt must be a string");
+    }
+    const auto scope = std::to_string(req.cache_principal) + ":" + json_value(data, "cache_salt", std::string());
+    return hash_sha256_hex(scope.data(), scope.size());
+}
+
 std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
             const server_http_req & req,
             server_task_type type,
@@ -5453,6 +5510,9 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
             task.id = rd.get_new_id();
 
             task.tokens = std::move(inputs[i]);
+            if (ctx_server.decision.d1a) {
+                task.tokens.cache_salt = request_cache_scope(req, data);
+            }
             task.params = server_schema::eval_llama_cmpl_schema(
                     ctx_server.vocab,
                     params,
@@ -6659,7 +6719,14 @@ void server_routes::init_routes() {
                     }
                 }
             }
-            if (decision.can_share_prompt()) {
+            if (decision.d1a) {
+                const auto salt = request_cache_scope(req, body);
+                for (auto & task : tasks) {
+                    task.tokens.cache_salt = salt;
+                    task.params.cache_prompt = json_value(body, "cache_prompt", params.cache_prompt);
+                }
+            }
+            if (decision.can_share_prompt() && (!decision.d1a || (!tasks.empty() && tasks.front().params.cache_prompt))) {
                 tasks = server_decision_group_tasks(std::move(tasks), params.n_parallel);
             }
             rd.post_tasks(std::move(tasks));
@@ -6675,6 +6742,13 @@ void server_routes::init_routes() {
         }
 
         json answers = json::object();
+        int32_t cached = 0, processed = 0;
+        for (const auto & item : all_results.results) {
+            const auto * result = dynamic_cast<const server_task_result_decision *>(item.get());
+            GGML_ASSERT(result);
+            cached += result->cached_tokens;
+            processed += result->processed_tokens;
+        }
         int32_t n_tokens = 0;
         size_t i_result = 0;
         size_t i_score  = 0;
@@ -6702,13 +6776,14 @@ void server_routes::init_routes() {
             answers[question.id] = decision.format_answer(question, scores, !files.empty());
         }
 
+        json usage = {{"input_tokens", n_tokens}, {"output_tokens", 0}};
+        if (json_value(body, "return_cache_stats", false)) {
+            usage["input_tokens_details"] = {{"cached_tokens", cached}, {"processed_tokens", processed}};
+        }
         res->ok(json{
             {"model",   meta->model_name},
             {"answers", answers},
-            {"usage",   {
-                {"input_tokens",  n_tokens},
-                {"output_tokens", 0},
-            }},
+            {"usage",   std::move(usage)},
         });
         return res;
     };

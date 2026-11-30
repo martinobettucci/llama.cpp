@@ -690,10 +690,11 @@ void server_tokens::push_back_placeholder(const mtmd_input_chunk * chunk) {
 void server_tokens::push_back(const server_tokens & other) {
     GGML_ASSERT(this != &other && (!other.has_mtmd || has_mtmd));
     const size_t start_idx = size();
-    insert(other.tokens);
+    tokens.insert(tokens.end(), other.tokens.begin(), other.tokens.end());
     for (const auto & item : other.map_idx_to_media) {
         map_idx_to_media[start_idx + item.first].reset(mtmd_input_chunk_copy(item.second.get()));
     }
+    update_hashes();
 }
 
 void server_tokens::insert(const llama_tokens & inp_tokens) {
@@ -840,6 +841,9 @@ std::string server_tokens::detokenize(const llama_context * ctx, bool special) c
 }
 
 size_t server_tokens::get_common_prefix(const server_tokens & b) const {
+    if (cache_salt != b.cache_salt) {
+        return 0;
+    }
     const size_t max_idx = std::min(tokens.size(), b.tokens.size());
 
     // the blocks with equal hashes are not compared again
@@ -873,7 +877,9 @@ size_t server_tokens::get_common_prefix(const server_tokens & b) const {
             const size_t n_tok_a = mtmd_input_chunk_get_n_tokens(a_chunk.get());
             const size_t n_tok_b = mtmd_input_chunk_get_n_tokens(b_chunk.get());
 
-            if (id_ai == id_bi && n_tok_a == n_tok_b) {
+            if (!id_ai.empty() && id_ai == id_bi && n_tok_a == n_tok_b &&
+                    mtmd_input_chunk_get_type(a_chunk.get()) == mtmd_input_chunk_get_type(b_chunk.get()) &&
+                    mtmd_input_chunk_get_n_pos(a_chunk.get()) == mtmd_input_chunk_get_n_pos(b_chunk.get())) {
                 GGML_ASSERT(n_tok_a > 0 && "Invalid media chunk"); // should never happen
                 i += n_tok_a - 1; // will be +1 by the for loop
                 continue;
@@ -914,7 +920,12 @@ void server_tokens::update_hashes() {
         // a media chunk is hashed in the block of its first token, it can span over many blocks
         for (auto it = map_idx_to_media.lower_bound(i_begin); it != map_idx_to_media.end() && it->first < i_end; ++it) {
             const std::string_view id = mtmd_input_chunk_get_id(it->second.get());
-            const uint64_t fields[]   = { it->first, mtmd_input_chunk_get_n_tokens(it->second.get()), id.size() };
+            if (id.empty()) {
+                return; // identity is unknown, stop the hash fast path before this chunk
+            }
+            const uint64_t fields[]   = { it->first, mtmd_input_chunk_get_n_tokens(it->second.get()), id.size(),
+                static_cast<uint64_t>(mtmd_input_chunk_get_type(it->second.get())),
+                static_cast<uint64_t>(mtmd_input_chunk_get_n_pos(it->second.get())) };
             append(fields, sizeof(fields));
             append(id.data(), id.size());
         }
@@ -998,6 +1009,7 @@ bool server_tokens::validate(const struct llama_context * ctx) const {
 
 server_tokens server_tokens::clone() const {
     server_tokens res;
+    res.cache_salt = cache_salt;
     res.has_mtmd = has_mtmd;
     res.tokens   = tokens;
     res.hashes   = hashes;

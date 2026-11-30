@@ -1,6 +1,24 @@
-# Gemma 4 E2B-it with D1A decisions
+# Gemma 4 E2B-it and E4B-it with D1A decisions
 
-The hybrid server loads a Gemma 4 E2B-it GGUF, a D1A LoRA and a four-tensor pointer head. Chat and completions use the original Gemma text decoder. A decision runs a causal prefill and scores each option at its closing delimiter. The API accepts several questions about the same state. On the project workstation, prefix each workload with the workspace's `./run-limited.sh` and run it from the workspace root.
+Choose one Gemma size at startup. The server loads one backbone, the matching D1A LoRA and a four-tensor pointer head. Chat and completions use the original Gemma text decoder. A decision runs a causal prefill and scores each option at its closing delimiter. The API accepts several questions about the same state. On the project workstation, prefix each workload with the workspace's `./run-limited.sh` and run it from the workspace root.
+
+With an unpacked release, start one of the following commands from the fork root. Replace the last directory with the local path to that size's bundle. To switch sizes, stop the running server and then start the other profile. Both listen on loopback port 8080.
+
+```sh
+scripts/dual-mode/serve-resident.sh build-dual/bin/llama-server ./bundle-e2b --size E2B
+```
+
+```sh
+scripts/dual-mode/serve-resident.sh build-dual/bin/llama-server ./bundle-e4b --size E4B
+```
+
+E2B defaults to Q4 WSP and retains its 64 short slots of 512 tokens. For long E2B conversations or documents, append `-np 2 -c 16384` to use the two 8192-token slots exercised in the long-context cache test. E4B defaults to Q4_K_M and two slots of 8192 tokens each. To serve media, append `--mmproj` with the path to `mmproj-F16.gguf` from the selected bundle.
+
+The [E2B and E4B qualification](dual-size-qualification.md) reports case counts, quality by suite, probability calibration, latency and fidelity to the original unmerged E4B model.
+
+For the E4B Q8 option, set `DUAL_MODE_MODEL="$PWD/bundle-e4b/gemma-4-E4B-it-Q8_0.gguf"` in the server environment and use the same E4B launcher and adapter files. When using the workspace limiter, pass this variable after `./run-limited.sh env`.
+
+Chat and decisions each retain their reusable prefixes across requests. Send the full conversation to `/v1/chat/completions` or the state and current questions to `/v1/systemone`. The scheduler chooses the slot. Chat reports the reused token count in `usage.prompt_tokens_details.cached_tokens`. On decisions, send `"return_cache_stats": true` to see both reused and recomputed token counts. Each API key has its own cache. Clients sharing a key can isolate sessions with a stable `cache_salt`. The [cache documentation](architecture.md) describes memory limits, sliding windows and eviction.
 
 ## Build and prepare the weights
 
@@ -83,6 +101,22 @@ python scripts/dual-mode/evaluate.py build-cuda/bin/test-dual-mode \
 ```
 
 ## Numerical and concurrency checks
+
+On the RTX 4070 Laptop both Q4 profiles reused 246 of 261 tokens for a new decision question after chat. The [paired cold and warm measurements](prefix-cache.md) include long documents, changed media, separate API keys, streaming and eviction.
+
+To reproduce the interleaved cache test, use an unpacked bundle and a fresh output directory. The test starts loopback servers in sequence, issues real HTTP requests and saves input, reused and processed token counts for each request. Use `--size E2B` with its bundle to run the same workload on E2B.
+
+```sh
+python scripts/dual-mode/check-kv.py build-dual/bin/llama-server ./bundle-e4b ./kv-e4b \
+  --size E4B --calibrate --eviction --check-principals
+```
+
+For the long-document and memory measurements, run the following commands in sequence. The first takes the development JSONL used by the evaluation, measures the states with the running server's tokenizer, and selects the longest within the 6000-token benchmark limit. The second compares a single slot with and without host snapshots on identical requests.
+
+```sh
+python scripts/dual-mode/check-long-kv.py build-dual/bin/llama-server ./bundle-e4b development.jsonl ./kv-long-e4b --size E4B
+python scripts/dual-mode/check-kv-memory.py build-dual/bin/llama-server ./bundle-e4b ./kv-memory-e4b --size E4B
+```
 
 The following commands use the workspace's model and case paths. Set `fork` to the unpacked llama.cpp source directory. The reference scripts import the original D1A package and its locked Torch dependencies. Use the revision in the source manifest. The native and reference traces compare the first case in the files. Pick a single-question case whose entire row fits one microbatch.
 

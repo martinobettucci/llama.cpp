@@ -11,9 +11,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
-def call(base, route, payload=None):
+def call(base, route, payload=None, headers=None):
     data = None if payload is None else json.dumps(payload).encode()
-    request = Request(base + route, data=data, headers={"Content-Type": "application/json"})
+    request = Request(base + route, data=data, headers={"Content-Type": "application/json", **(headers or {})})
     with urlopen(request, timeout=60) as response:
         return json.load(response)
 
@@ -157,7 +157,7 @@ def running_server(cmd, base, log_path):
                 time.sleep(0.2)
             else:
                 raise TimeoutError("server readiness")
-            yield
+            yield server
             if server.poll() is not None:
                 raise RuntimeError("server exited during checks")
         finally:

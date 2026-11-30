@@ -166,6 +166,7 @@ std::vector<size_t> lora_get_enabled_ids(const std::vector<common_adapter_lora_i
  * it is made this way to simplify the logic of KV cache management.
  */
 struct server_tokens {
+    std::string cache_salt; // optional client namespace, included in prefix equivalence
     bool has_mtmd = false;
 
     static constexpr size_t hash_block_size = 64;

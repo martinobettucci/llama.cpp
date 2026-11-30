@@ -254,6 +254,18 @@ struct server_task {
 
     server_task(server_task_type type) : type(type) {}
 
+    // A parent has to release its children at the branch point. Decision readouts
+    // before the tail, and the last prompt logit for chat, must also be decoded.
+    int32_t cache_prefix_limit() const {
+        int32_t limit = std::max(0, n_tokens() - 1);
+        if (n_tokens_shared > 0) { limit = std::min(limit, n_tokens_shared); }
+        if (type == SERVER_TASK_TYPE_DECISION) {
+            const int32_t first = decision.pos_first();
+            if (first >= 0) { limit = std::min(limit, first); }
+        }
+        return limit;
+    }
+
     int32_t n_tokens() const {
         return tokens.size();
     }
@@ -594,6 +606,8 @@ struct server_task_result_rerank : server_task_result {
 
 struct server_task_result_decision : server_task_result {
     std::vector<float> scores; // one raw model output per option
+    int32_t cached_tokens = 0;
+    int32_t processed_tokens = 0;
 
     int32_t n_tokens;
 

@@ -19,6 +19,7 @@ parser.add_argument("cases", type=Path)
 parser.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto")
 parser.add_argument("--trace", type=Path, help="save first case decoder residuals at readout positions")
 parser.add_argument("--cpu-ple", action="store_true", help="keep the large per-layer embedding lookup on CPU for small CUDA cards")
+parser.add_argument("--resident-layers", type=int, help="with --cpu-ple, stream the remaining frozen layers through CUDA")
 parser.add_argument("--output", type=Path, help="write JSONL to a new file instead of stdout")
 args = parser.parse_args()
 device = args.device
@@ -42,13 +43,17 @@ ck.meta.base = str(args.backbone.resolve())
 ck.meta.base_revision = None
 if args.cpu_ple and device != "cuda":
     parser.error("--cpu-ple requires CUDA")
+if args.resident_layers is not None and not args.cpu_ple:
+    parser.error("--resident-layers requires --cpu-ple")
 if args.cpu_ple:
     tok, model = ck.load("cpu", LoadOptions(merge=False, backend="torch", attn="sdpa"))
-    place_on_cuda_with_host_ple(model)
+    place_on_cuda_with_host_ple(model, resident_layers=args.resident_layers)
     model.device = device
 else:
     tok, model = ck.load(device, LoadOptions(merge=False, backend="torch"))
 placement = parameter_placement(model, device)
+if args.resident_layers is not None:
+    placement["resident_layers"] = args.resident_layers
 out = args.output.open("x") if args.output else sys.stdout
 with torch.inference_mode(), args.cases.open() as stream:
     for index, line in enumerate(stream):
@@ -60,6 +65,7 @@ with torch.inference_mode(), args.cases.open() as stream:
         probabilities = model.probs(enc)
         if device == "cuda":
             torch.cuda.synchronize()
+            placement["cuda_peak_allocated_bytes"] = torch.cuda.max_memory_allocated()
         elapsed = time.monotonic() - start
         if index == 0 and args.trace:
             from reference_trace import save_trace

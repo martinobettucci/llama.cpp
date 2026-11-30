@@ -15,6 +15,7 @@
 struct layer_trace {
     std::vector<int32_t> positions;
     std::map<std::string, std::vector<float>> tensors;
+    int width = 0;
     bool invalid = false;
 };
 
@@ -23,7 +24,7 @@ static bool record_layer(ggml_tensor * tensor, bool ask, void * data) {
     if (name.rfind("l_out-", 0) != 0) { return false; }
     if (ask) { return true; }
     auto & trace = *static_cast<layer_trace *>(data);
-    if (tensor->type != GGML_TYPE_F32 || tensor->ne[0] != 1536 ||
+    if (tensor->type != GGML_TYPE_F32 || tensor->ne[0] != trace.width ||
             trace.positions.back() >= tensor->ne[1] || trace.tensors.count(name)) {
         trace.invalid = true;
         return false;
@@ -99,6 +100,7 @@ int main(int argc, char ** argv) {
     auto runtime = common_init_from_params(params);
     auto * ctx = runtime->context();
     if (!ctx) { return 1; }
+    trace.width = llama_model_n_embd(runtime->model());
     llama_context_ptr chat;
     std::string initial_chat;
     if (two_contexts) {
@@ -126,7 +128,7 @@ int main(int argc, char ** argv) {
     for (auto pos : trace.positions) {
         const float * v = llama_get_embeddings_ith(ctx, pos);
         if (!v) { throw std::runtime_error("missing output embedding"); }
-        final_rows.insert(final_rows.end(), v, v + 1536);
+        final_rows.insert(final_rows.end(), v, v + trace.width);
         options.push_back(v);
     }
     const auto * query = options.back();
@@ -142,7 +144,7 @@ int main(int argc, char ** argv) {
     }
     std::ofstream meta(output / "trace.json");
     json summary = {{"case_id", fixture.at("id")}, {"ids", ids}, {"positions", trace.positions},
-                    {"width", 1536}, {"layers", llama_model_n_layer(runtime->model())}, {"scores", scores},
+                    {"width", trace.width}, {"layers", llama_model_n_layer(runtime->model())}, {"scores", scores},
                     {"temperature", decision.d1a->temperature}, {"answer", answer},
                     {"decision_context", context_memory(ctx)}};
     if (chat) {

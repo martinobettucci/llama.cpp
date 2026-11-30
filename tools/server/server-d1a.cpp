@@ -13,7 +13,10 @@ extern "C" {
 #include <stdexcept>
 
 namespace {
-constexpr int width = 1536;
+constexpr const char * e2b_base = "google/gemma-4-E2B-it";
+constexpr const char * e4b_base = "google/gemma-4-E4B-it";
+constexpr const char * e2b_revision = "3e22461f65e89153144f8adb70e3b8c2cc9845a7";
+constexpr const char * e4b_revision = "ee0ef6023621cff504d758262d4e04895a5af4a2";
 constexpr int rank_head = 256;
 
 std::string file_digest(const std::string & path) {
@@ -43,7 +46,7 @@ std::string file_digest(const std::string & path) {
 }
 }
 
-void server_d1a_check_bundle(const std::string & config, const std::string & backbone,
+server_d1a_profile server_d1a_check_bundle(const std::string & config, const std::string & backbone,
                              const std::string & adapter, const std::string & head, const std::string & projector) {
     std::ifstream stream(config, std::ios::binary | std::ios::ate);
     if (!stream || stream.tellg() > 1024 * 1024) {
@@ -53,7 +56,8 @@ void server_d1a_check_bundle(const std::string & config, const std::string & bac
     const std::string text((std::istreambuf_iterator<char>(stream)), {});
     const auto spec = common_json::parse(text);
     if (spec.at("format") != "d1a-pointer-v1" ||
-            spec.at("base_revision") != "3e22461f65e89153144f8adb70e3b8c2cc9845a7" ||
+            !((spec.at("base_model") == e2b_base && spec.at("base_revision") == e2b_revision) ||
+              (spec.at("base_model") == e4b_base && spec.at("base_revision") == e4b_revision)) ||
             spec.at("adapter_sha256") != file_digest(adapter) || spec.at("head_sha256") != file_digest(head)) {
         throw std::runtime_error("decision bundle configuration or fingerprint mismatch");
     }
@@ -61,17 +65,24 @@ void server_d1a_check_bundle(const std::string & config, const std::string & bac
     if (!allowed.is_object() || !allowed.contains(file_digest(backbone))) {
         throw std::runtime_error("backbone SHA-256 is absent from the decision bundle");
     }
-    if (!projector.empty() && spec.contains("projector_sha256")) {
+    if (!projector.empty()) {
         const auto & projectors = spec.at("projector_sha256");
         if (!projectors.is_object() || !projectors.contains(file_digest(projector))) {
             throw std::runtime_error("projector SHA-256 is absent from the decision bundle");
         }
     }
+    const int width = spec.at("base_model") == e2b_base ? 1536 : 2560;
+    const auto & pointer = spec.at("pointer");
+    if (pointer.at("hidden_size") != width || pointer.at("projection_size") != rank_head ||
+            spec.at("attention") != "causal") {
+        throw std::runtime_error("incompatible D1A pointer or attention configuration");
+    }
+    return {width, pointer.at("temperature").get<float>()};
 }
 
-server_d1a_head::server_d1a_head(const std::string & path) {
+server_d1a_head::server_d1a_head(const std::string & path, int model_width) : width(model_width) {
     std::ifstream file(path, std::ios::binary | std::ios::ate);
-    if (!file || file.tellg() > 4 * 1024 * 1024) {
+    if (!file || file.tellg() > std::streamoff(2 * (width + 1) * rank_head * sizeof(float) + 65536)) {
         throw std::runtime_error("missing or oversized D1A head");
     }
     ggml_context * ctx = nullptr;
@@ -88,7 +99,8 @@ server_d1a_head::server_d1a_head(const std::string & path) {
         return i;
     };
     if (std::string(gguf_get_val_str(meta.get(), key("decision.type", GGUF_TYPE_STRING))) != "d1a-pointer-v1" ||
-        std::string(gguf_get_val_str(meta.get(), key("decision.base", GGUF_TYPE_STRING))) != "google/gemma-4-E2B-it") {
+        std::string(gguf_get_val_str(meta.get(), key("decision.base", GGUF_TYPE_STRING))) != (width == 1536 ? e2b_base : e4b_base) ||
+        std::string(gguf_get_val_str(meta.get(), key("decision.base_revision", GGUF_TYPE_STRING))) != (width == 1536 ? e2b_revision : e4b_revision)) {
         throw std::runtime_error("incompatible decision head");
     }
     temperature = gguf_get_val_f32(meta.get(), key("decision.temperature", GGUF_TYPE_FLOAT32));
